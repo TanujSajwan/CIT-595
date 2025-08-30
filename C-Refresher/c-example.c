@@ -15,17 +15,16 @@ void getUserInput();
 int main(int argc, char **argv)
 {
   getUserInput();
-  getUserInput();
-  
+    
   return 0;
 }
 
 char* getInput() 
 {
   //heap pointer
-  char *inputBuffer = (char *) malloc(INPUT_SIZE);
+  //char *inputBuffer = (char *) malloc(INPUT_SIZE);
   //stack variable
-  //char inputBuffer[INPUT_SIZE];
+  char inputBuffer[INPUT_SIZE];
   int numBytes = read(STDIN_FILENO, inputBuffer, INPUT_SIZE);  
   int counter = 0;
   
