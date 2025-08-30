@@ -15,6 +15,7 @@ void getUserInput();
 int main(int argc, char **argv)
 {
   getUserInput();
+  getUserInput();
   
   return 0;
 }
