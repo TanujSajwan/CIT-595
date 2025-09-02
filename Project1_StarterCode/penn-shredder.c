@@ -152,6 +152,7 @@ void registerSignalHandlers() {
 void executeShell(int timeout) {
     char *command;
     int status;
+    
     char minishell[] = "penn-shredder# ";
     writeToStdout(minishell);
 
@@ -164,11 +165,11 @@ void executeShell(int timeout) {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
         }
-
         if (childPid == 0) {
-            char *const envVariables[] = {NULL};
+	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};
-            if (execve(command, args, envVariables) == -1) {
+	    write(STDOUT_FILENO,"\n",2);
+	    if (execve(command, args, envVariables) == -1) {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
             }
@@ -181,6 +182,8 @@ void executeShell(int timeout) {
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
         }
     }
+
+    free(command);
 }
 
 /* Writes particular text to standard output.
@@ -218,6 +221,24 @@ void writeToStdout(char *text) {
  *
  * TODO: implement this function for project1a.
  */
-char *getCommandFromInput() {
-    return "/bin/ls";
+char *getCommandFromInput() 
+{
+  //assign memory and read user input
+  int bytesRead;
+  char *command = (char *) malloc(INPUT_SIZE);
+  bytesRead = read(STDIN_FILENO, command, INPUT_SIZE);
+
+  //if user input is Control+D then do not run it and exit.  
+  //if user enter text followed by Control+D then do not report error and execute user input.  
+  //remove leading and trailing spaces from user input
+  //removes new line '\n' from users input
+  if(bytesRead > 0) {
+      command[strcspn(command,"\n")] = '\0';
+  }
+  else if(bytesRead == 0) {
+          write(STDOUT_FILENO,"\n",2);
+	  exit(0);
+  }
+    
+  return command;
 }
