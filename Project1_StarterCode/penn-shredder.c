@@ -157,7 +157,7 @@ void executeShell(int timeout) {
     writeToStdout(minishell);
 
     command = getCommandFromInput();
-
+    
     if (command != NULL) {
         childPid = fork();
 
@@ -168,7 +168,7 @@ void executeShell(int timeout) {
         if (childPid == 0) {
 	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};
-	    write(STDOUT_FILENO,"\n",2);
+            write(STDOUT_FILENO,"\n",1);	    
 	    if (execve(command, args, envVariables) == -1) {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
@@ -223,22 +223,49 @@ void writeToStdout(char *text) {
  */
 char *getCommandFromInput() 
 {
-  //assign memory and read user input
-  int bytesRead;
+  //assign memory for user input
   char *command = (char *) malloc(INPUT_SIZE);
-  bytesRead = read(STDIN_FILENO, command, INPUT_SIZE);
+  int numBytes = read(STDIN_FILENO, command, INPUT_SIZE-1);
 
   //if user input is Control+D then do not run it and exit.  
   //if user enter text followed by Control+D then do not report error and execute user input.  
   //remove leading and trailing spaces from user input
   //removes new line '\n' from users input
-  if(bytesRead > 0) {
-      command[strcspn(command,"\n")] = '\0';
+  if(numBytes < 0) {
   }
-  else if(bytesRead == 0) {
-          write(STDOUT_FILENO,"\n",2);
-	  exit(0);
-  }
-    
+  else if(numBytes == 0) {
+          write(STDOUT_FILENO,"\n",1);
+          exit(0);      
+       }
+  else if(numBytes > 0) {
+          //remove trailing spaces
+          int tCount = strlen(command) - 1;
+	  
+	  while(tCount > 0) {
+              if(command[tCount] == ' ' || command[tCount] == '\n') {
+                 tCount--; 
+	      } 
+	      else break;
+	  } 
+	  command[tCount + 1] = '\0';           
+	  
+	  //remove leading spaces
+	  int lCount = 0;
+
+	  while(command[lCount] == ' ') {
+		  lCount++;
+          }
+	  if(lCount != 0) 
+	  {
+	   int i = 0;
+	    while(command[lCount + i] != '\0')
+	    {
+              command[i] = command[lCount + i];
+	      i++;
+	    }
+            command[i] = '\0';
+          }
+       }
+
   return command;
 }
