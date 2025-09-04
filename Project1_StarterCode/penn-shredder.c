@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     }
 
     while (1) {
-        executeShell(timeout);
+          executeShell(timeout);
     }
 
     return 0;
@@ -97,6 +97,11 @@ void killChildProcess() {
  * TODO: implement in project1b.
  */
 void alarmHandler(int sig) {
+     /*if child exists kill child and print message
+     if child do not exist then do notthing
+     if (childPid == 0) {
+	 killChildProcess();
+     }*/
 }
 
 /* Signal handler for SIGINT.
@@ -135,6 +140,10 @@ void registerSignalHandlers() {
         perror("Error in signal");
         exit(EXIT_FAILURE);
     }
+    /*else if (signal(SIGALRM, alarmHandler) == ) {
+            writeToStdout("Bwahaha ... tonight I dine on turtle soup");
+	    exit(0);  
+    }*/
 }
 
 /* Prints the shell prompt and waits for input from user.
@@ -167,8 +176,7 @@ void executeShell(int timeout) {
         }
         if (childPid == 0) {
 	    char *const envVariables[] = {NULL};
-            char *const args[] = {command, NULL};
-            write(STDOUT_FILENO,"\n",1);	    
+            char *const args[] = {command, NULL};	    
 	    if (execve(command, args, envVariables) == -1) {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
@@ -182,7 +190,6 @@ void executeShell(int timeout) {
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
         }
     }
-
     free(command);
 }
 
@@ -229,20 +236,22 @@ char *getCommandFromInput()
 
   //if user input is Control+D then do not run it and exit.  
   //if user enter text followed by Control+D then do not report error and execute user input.  
-  //remove leading and trailing spaces from user input
   //removes new line '\n' from users input
   if(numBytes < 0) {
+	  //Handel errors if any in user input
   }
   else if(numBytes == 0) {
-          write(STDOUT_FILENO,"\n",1);
-          exit(0);      
+	  //ctrl-D without text then exit
+          writeToStdout("\n");
+	  exit(0);      
        }
   else if(numBytes > 0) {
-          //remove trailing spaces
+          //remove trailing spaces, ctrl-D and new line
           int tCount = strlen(command) - 1;
 	  
 	  while(tCount > 0) {
-              if(command[tCount] == ' ' || command[tCount] == '\n') {
+              if(command[tCount] == ' ' ||
+	         command[tCount] == '\n') {
                  tCount--; 
 	      } 
 	      else break;
@@ -265,7 +274,14 @@ char *getCommandFromInput()
 	    }
             command[i] = '\0';
           }
-       }
 
-  return command;
+	  //remove \n if exists in between command
+	  /*int count = 0;
+	  while(command[count] != '\n') {
+		count++;  
+	  }
+	  command[count] = '\0';*/
+       }
+   
+   return command;
 }
