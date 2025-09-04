@@ -234,9 +234,6 @@ char *getCommandFromInput()
   char *command = (char *) malloc(INPUT_SIZE);
   int numBytes = read(STDIN_FILENO, command, INPUT_SIZE-1);
 
-  //if user input is Control+D then do not run it and exit.  
-  //if user enter text followed by Control+D then do not report error and execute user input.  
-  //removes new line '\n' from users input
   if(numBytes < 0) {
 	  //Handel errors if any in user input
   }
@@ -282,6 +279,6 @@ char *getCommandFromInput()
 	  }
 	  command[count] = '\0';*/
        }
-   
+      
    return command;
 }
