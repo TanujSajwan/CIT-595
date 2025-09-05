@@ -1,3 +1,3 @@
 Hello,
-My experience with project1 was great.
-The most challanging part which took me time to understand was Ctrl+D behaviour without text.
+My experience with project1a was great.
+Ctrl+D behaviour was the challanging part for me which took around couple hours and overall it took 10 hours.
