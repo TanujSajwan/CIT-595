@@ -157,7 +157,7 @@ void executeShell(int timeout) {
 
     command = getCommandFromInput();
     
-    if (command != NULL) {
+    if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
         childPid = fork();
         
 	if (childPid < 0) {
