@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     }
 
     while (1) {
-          executeShell(timeout);
+        executeShell(timeout);
     }
 
     return 0;
@@ -96,12 +96,7 @@ void killChildProcess() {
  *
  * TODO: implement in project1b.
  */
-void alarmHandler(int sig) {
-     /*if child exists kill child and print message
-     if child do not exist then do notthing
-     if (childPid == 0) {
-	 killChildProcess();
-     }*/
+void alarmHandler(int sig) {    
 }
 
 /* Signal handler for SIGINT.
@@ -140,10 +135,6 @@ void registerSignalHandlers() {
         perror("Error in signal");
         exit(EXIT_FAILURE);
     }
-    /*else if (signal(SIGALRM, alarmHandler) == ) {
-            writeToStdout("Bwahaha ... tonight I dine on turtle soup");
-	    exit(0);  
-    }*/
 }
 
 /* Prints the shell prompt and waits for input from user.
@@ -160,8 +151,7 @@ void registerSignalHandlers() {
  * */
 void executeShell(int timeout) {
     char *command;
-    int status;
-    
+    int status;    
     char minishell[] = "penn-shredder# ";
     writeToStdout(minishell);
 
@@ -169,12 +159,13 @@ void executeShell(int timeout) {
     
     if (command != NULL) {
         childPid = fork();
-
-        if (childPid < 0) {
+        
+	if (childPid < 0) {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
         }
-        if (childPid == 0) {
+        
+	if (childPid == 0) {
 	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};	    
 	    if (execve(command, args, envVariables) == -1) {
@@ -190,6 +181,7 @@ void executeShell(int timeout) {
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
         }
     }
+    //Free allocated heap memory
     free(command);
 }
 
@@ -236,6 +228,8 @@ char *getCommandFromInput()
 
   if(numBytes < 0) {
 	  //Handel errors if any in user input
+          perror("Error in read");
+	  exit(EXIT_FAILURE);
   }
   else if(numBytes == 0) {
 	  //ctrl-D without text then exit
@@ -243,12 +237,16 @@ char *getCommandFromInput()
 	  exit(0);      
        }
   else if(numBytes > 0) {
-          //remove trailing spaces, ctrl-D and new line
+	  //null terminate the user input
+          command[numBytes] = '\0';
+          
+          //remove trailing spaces, new line and tabs
           int tCount = strlen(command) - 1;
 	  
 	  while(tCount > 0) {
               if(command[tCount] == ' ' ||
-	         command[tCount] == '\n') {
+	         command[tCount] == '\n' ||
+		 command[tCount] == '\t') {
                  tCount--; 
 	      } 
 	      else break;
@@ -258,7 +256,8 @@ char *getCommandFromInput()
 	  //remove leading spaces
 	  int lCount = 0;
 
-	  while(command[lCount] == ' ') {
+	  while(command[lCount] == ' ' ||
+		command[lCount] == '\t') {
 		  lCount++;
           }
 	  if(lCount != 0) 
@@ -271,14 +270,7 @@ char *getCommandFromInput()
 	    }
             command[i] = '\0';
           }
-
-	  //remove \n if exists in between command
-	  /*int count = 0;
-	  while(command[count] != '\n') {
-		count++;  
-	  }
-	  command[count] = '\0';*/
-       }
-      
+      }
+   
    return command;
 }
