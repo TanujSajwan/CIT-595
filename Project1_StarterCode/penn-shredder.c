@@ -96,7 +96,14 @@ void killChildProcess() {
  *
  * TODO: implement in project1b.
  */
-void alarmHandler(int sig) {    
+void alarmHandler(int sig) { 
+     if(sig == SIGALRM){
+        if(childPid != 0)
+	{
+	  killChildProcess();
+          writeToStdout("Bwahaha ... tonight I dine on turtle soup\n");	
+	}
+     }
 }
 
 /* Signal handler for SIGINT.
@@ -135,6 +142,10 @@ void registerSignalHandlers() {
         perror("Error in signal");
         exit(EXIT_FAILURE);
     }
+    if(signal(SIGALRM, alarmHandler) == SIG_ERR) {
+      perror("Error in signal");
+      exit(EXIT_FAILURE);
+    }
 }
 
 /* Prints the shell prompt and waits for input from user.
@@ -154,13 +165,16 @@ void executeShell(int timeout) {
     int status;    
     char minishell[] = "penn-shredder# ";
     writeToStdout(minishell);
-
+    
     command = getCommandFromInput();
     
-    if (command != NULL) {
-        childPid = fork();
+    if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
+	childPid = fork();
         
-	if (childPid < 0) {
+	//Setting the alarm for input timeout
+	alarm(timeout);
+
+        if (childPid < 0) {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
         }
@@ -181,6 +195,7 @@ void executeShell(int timeout) {
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
         }
     }
+
     //Free allocated heap memory
     free(command);
 }
@@ -233,10 +248,10 @@ char *getCommandFromInput()
   }
   else if(numBytes == 0) {
 	  //ctrl-D without text then exit
-          writeToStdout("\n");
+          writeToStdout("\n"); 
 	  exit(0);      
        }
-  else if(numBytes > 0) {
+  else if(numBytes > 0) {  
 	  //null terminate the user input
           command[numBytes] = '\0';
           
@@ -251,8 +266,8 @@ char *getCommandFromInput()
 	      } 
 	      else break;
 	  } 
-	  command[tCount + 1] = '\0';           
-	  
+	  command[tCount + 1] = '\0';            
+
 	  //remove leading spaces
 	  int lCount = 0;
 
@@ -260,11 +275,9 @@ char *getCommandFromInput()
 		command[lCount] == '\t') {
 		  lCount++;
           }
-	  if(lCount != 0) 
-	  {
-	   int i = 0;
-	    while(command[lCount + i] != '\0')
-	    {
+	  if(lCount != 0) {
+	    int i = 0;
+	    while(command[lCount + i] != '\0') {
               command[i] = command[lCount + i];
 	      i++;
 	    }
