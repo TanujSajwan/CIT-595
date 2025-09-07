@@ -139,10 +139,15 @@ void registerSignalHandlers() {
 
 /* Prints the shell prompt and waits for input from user.
  *
+ * Then it validates user input to make sure its not NULL, 
+ * not just new line and not of zero length.
+ *
  * It then creates a child process which executes the command.
  *
  * The parent process waits for the child and checks that
  * it was either signalled or exited.
+ *
+ * At last it frees up the allocated heap memory.
  *
  * TODO: you may modify this function for project1a and project1b.
  *
@@ -181,7 +186,7 @@ void executeShell(int timeout) {
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
         }
     }
-    //Free allocated heap memory
+    
     free(command);
 }
 
@@ -198,10 +203,14 @@ void writeToStdout(char *text) {
     }
 }
 
-/* Reads input from standard input using `read` system call.
+/* Assign memory in heap for user input.
+ *
+ * Reads input from standard input using `read` system call.
  * You are not permitted to use other functions like `fgets`.
  *
- * If the user enters Control+D from the keyboard,
+ * If there is an issue with read, it exits with failure.
+ *
+ * If the user enters Control+D without text from the keyboard,
  * penn-shredder exits immediately.
  *
  * If the user enters text followed by Control+D,
@@ -211,9 +220,11 @@ void writeToStdout(char *text) {
  * This is not a character that can be read.  It just tells `read` that
  * there is no more data to read from the keyboard.
  *
- * The leading and trailing spaces must be removed from the user input.
+ * It then terminates user input with null terminator.
  *
- * The string must be NULL-terminated.
+ * It then removes trailing spcaes, new lines, tabs and leading spaces from the user input.
+ *
+ * At last returns formatted user input back to caller function.
  *
  * Note that the starter code is hardcoded to return "/bin/ls",
  * which will cause an infinite loop as provided.
@@ -222,25 +233,20 @@ void writeToStdout(char *text) {
  */
 char *getCommandFromInput() 
 {
-  //assign memory for user input
   char *command = (char *) malloc(INPUT_SIZE);
   int numBytes = read(STDIN_FILENO, command, INPUT_SIZE-1);
 
   if(numBytes < 0) {
-	  //Handel errors if any in user input
           perror("Error in read");
 	  exit(EXIT_FAILURE);
   }
   else if(numBytes == 0) {
-	  //ctrl-D without text then exit
           writeToStdout("\n");
 	  exit(0);      
        }
   else if(numBytes > 0) {
-	  //null terminate the user input
-          command[numBytes] = '\0';
+	  command[numBytes] = '\0';
           
-          //remove trailing spaces, new line and tabs
           int tCount = strlen(command) - 1;
 	  
 	  while(tCount > 0) {
@@ -253,7 +259,6 @@ char *getCommandFromInput()
 	  } 
 	  command[tCount + 1] = '\0';           
 	  
-	  //remove leading spaces
 	  int lCount = 0;
 
 	  while(command[lCount] == ' ' ||
