@@ -101,6 +101,7 @@ void alarmHandler(int sig) {
        if(childPid != 0) {
           killChildProcess();
 	  writeToStdout("Bwahaha ... tonight I dine on turtle soup\n");
+	  alarm(0);
        }
      }	     
 }
@@ -138,8 +139,8 @@ void sigintHandler(int sig) {
  */
 void registerSignalHandlers() {
     if (signal(SIGINT, sigintHandler) == SIG_ERR) {
-        perror("Error in signal");
-        exit(EXIT_FAILURE);
+           perror("Error in signal");
+           exit(EXIT_FAILURE);
     }
     if (signal(SIGALRM, alarmHandler) == SIG_ERR) {
 	perror("Error in signal");
@@ -152,12 +153,14 @@ void registerSignalHandlers() {
  * Then it validates user input to make sure its not NULL, 
  * not just new line and not of zero length.
  *
+ * Ignores SIGINT signal to avoid Ctrl+C in parent process
+ *
  * It then creates a child process which executes the command.
  *
- * The parent process waits for the child and checks that
- * it was either signalled or exited.
+ * The parent process sets the alarm signal for the seconds in input
+ * and waits for the child and checks that it was either signalled or exited.
  *
- * At last it frees up the allocated heap memory.
+ * At last it cancelled the alarm and frees up the allocated heap memory.
  *
  * TODO: you may modify this function for project1a and project1b.
  *
@@ -173,16 +176,17 @@ void executeShell(int timeout) {
     command = getCommandFromInput();
     
     if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
-        childPid = fork();
-        
-        alarm(timeout);
+        signal(SIGINT,SIG_IGN);
+    
+	childPid = fork();
 
 	if (childPid < 0) {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
-        }
-        
+        }        
 	if (childPid == 0) {
+	    signal(SIGINT,SIG_DFL);
+
 	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};	    
 	    if (execve(command, args, envVariables) == -1) {
@@ -190,6 +194,7 @@ void executeShell(int timeout) {
                 exit(EXIT_FAILURE);
             }
         } else {
+		alarm(timeout);
             do {
                 if (wait(&status) == -1) {
                     perror("Error in child process termination");
@@ -199,6 +204,7 @@ void executeShell(int timeout) {
         }
     }
     
+    alarm(0);
     free(command);
 }
 
