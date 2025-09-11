@@ -174,9 +174,9 @@ void executeShell(int timeout) {
     writeToStdout(minishell);
 
     command = getCommandFromInput();
+    alarm(timeout);
     
     if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
-        signal(SIGINT,SIG_IGN);
     
 	childPid = fork();
 
@@ -185,7 +185,7 @@ void executeShell(int timeout) {
             exit(EXIT_FAILURE);
         }        
 	if (childPid == 0) {
-	    signal(SIGINT,SIG_DFL);
+	    signal(SIGINT,SIG_IGN);
 
 	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};	    
@@ -193,14 +193,15 @@ void executeShell(int timeout) {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
             }
-        } else {
-		alarm(timeout);
+        } else 
+	{
             do {
                 if (wait(&status) == -1) {
                     perror("Error in child process termination");
                     exit(EXIT_FAILURE);
                 }
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
+	  childPid = 0;
         }
     }
     
