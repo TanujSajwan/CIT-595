@@ -161,7 +161,9 @@ void registerSignalHandlers()
     }
 }
 
-/* Prints the shell prompt and waits for input from user.
+/* Allocate heap memory for user input. 
+ *
+ * Prints the shell prompt and waits for uesre input.
  *
  * Starts alarm with timeout argument.
  *
@@ -180,8 +182,7 @@ void registerSignalHandlers()
  * and set childPid to zero.
  *
  * At last it cancels the alarm and frees up the allocated heap memory.
- *
- * */
+ */
 void executeShell(int timeout)
 {
     char *command = (char *)malloc(INPUT_SIZE);
@@ -247,9 +248,7 @@ void writeToStdout(char *text)
     }
 }
 
-/* Assign memory in heap for user input.
- *
- * Reads input from standard input using `read` system call.
+/* Reads input from standard input using `read` system call.
  * You are not permitted to use other functions like `fgets`.
  *
  * If there is an issue with read, it exits with failure.
@@ -268,8 +267,6 @@ void writeToStdout(char *text)
  *
  * It then removes trailing spcaes, new lines, tabs and leading spaces
  * from the user input.
- *
- * At last returns formatted user input back to caller function.
  *
  */
 void getCommandFromInput(char *commandPtr)
