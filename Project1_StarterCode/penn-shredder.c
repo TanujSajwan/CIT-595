@@ -38,7 +38,7 @@ pid_t childPid = 0;
  */
 void alarmHandler(int sig);
 void executeShell(int timeout);
-char *getCommandFromInput();
+void getCommandFromInput(char *);
 void killChildProcess();
 void registerSignalHandlers();
 void sigintHandler(int sig);
@@ -96,7 +96,7 @@ void killChildProcess() {
  *
  * TODO: implement in project1b.
  */
-void alarmHandler(int sig) { 
+void alarmHandler(int sig) {
      if(sig == SIGALRM){
         if(childPid != 0)
 	{
@@ -137,10 +137,10 @@ void sigintHandler(int sig) {
  *
  * The SIGINT portion is implemented correctly for you.
  */
-void registerSignalHandlers() {
+void registerSignalHandlers() {    
     if (signal(SIGINT, sigintHandler) == SIG_ERR) {
-        perror("Error in signal");
-        exit(EXIT_FAILURE);
+       perror("Error in signal");
+       exit(EXIT_FAILURE);
     }
     if(signal(SIGALRM, alarmHandler) == SIG_ERR) {
       perror("Error in signal");
@@ -161,42 +161,62 @@ void registerSignalHandlers() {
  * Use the timeout argument to start an alarm of that timeout period.
  * */
 void executeShell(int timeout) {
-    char *command;
+    char *command = (char *) malloc(INPUT_SIZE);
     int status;    
     char minishell[] = "penn-shredder# ";
     writeToStdout(minishell);
     
-    command = getCommandFromInput();
+    printf("ChildPID1 %d\n",childPid);
+    fflush(stdout);
+
+    getCommandFromInput(command);
+    alarm(timeout);
     
     if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
-	childPid = fork();
+ 
+        printf("ChildPID2 %d\n",childPid);
+        fflush(stdout);	 
         
-	//Setting the alarm for input timeout
-	alarm(timeout);
+	childPid = fork();
+
+        printf("ChildPID3 %d\n",childPid);
+	fflush(stdout);
 
         if (childPid < 0) {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
-        }
-        
-	if (childPid == 0) {
+        }        
+	if (childPid == 0) {	    
+            
+            printf("ChildPID4 %d\n",childPid);
+	    fflush(stdout);
+
+	    signal(SIGINT,SIG_IGN);	
 	    char *const envVariables[] = {NULL};
             char *const args[] = {command, NULL};	    
+	    
 	    if (execve(command, args, envVariables) == -1) {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
             }
-        } else {
+        } else 
+	{   //signal(SIGINT,SIG_IGN);	
+            printf("ChildPID5 %d\n",childPid);
+            fflush(stdout);
             do {
                 if (wait(&status) == -1) {
                     perror("Error in child process termination");
                     exit(EXIT_FAILURE);
                 }
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
-        }
+         childPid = 0;
+	 printf("ChildPID6 %d\n",childPid);
+	 fflush(stdout);  
+	}
     }
 
     //Free allocated heap memory
+    alarm(0);
     free(command);
 }
 
@@ -235,11 +255,11 @@ void writeToStdout(char *text) {
  *
  * TODO: implement this function for project1a.
  */
-char *getCommandFromInput() 
+void getCommandFromInput(char *commandPtr) 
 {
   //assign memory for user input
-  char *command = (char *) malloc(INPUT_SIZE);
-  int numBytes = read(STDIN_FILENO, command, INPUT_SIZE-1);
+  // char *command = (char *) malloc(INPUT_SIZE);
+  int numBytes = read(STDIN_FILENO, commandPtr, INPUT_SIZE-1);
 
   if(numBytes < 0) {
 	  //Handel errors if any in user input
@@ -253,37 +273,35 @@ char *getCommandFromInput()
        }
   else if(numBytes > 0) {  
 	  //null terminate the user input
-          command[numBytes] = '\0';
+          commandPtr[numBytes] = '\0';
           
           //remove trailing spaces, new line and tabs
-          int tCount = strlen(command) - 1;
+          int tCount = strlen(commandPtr) - 1;
 	  
 	  while(tCount > 0) {
-              if(command[tCount] == ' ' ||
-	         command[tCount] == '\n' ||
-		 command[tCount] == '\t') {
+              if(commandPtr[tCount] == ' ' ||
+	         commandPtr[tCount] == '\n' ||
+		 commandPtr[tCount] == '\t') {
                  tCount--; 
 	      } 
 	      else break;
 	  } 
-	  command[tCount + 1] = '\0';            
+	  commandPtr[tCount + 1] = '\0';            
 
 	  //remove leading spaces
 	  int lCount = 0;
 
-	  while(command[lCount] == ' ' ||
-		command[lCount] == '\t') {
+	  while(commandPtr[lCount] == ' ' ||
+		commandPtr[lCount] == '\t') {
 		  lCount++;
           }
 	  if(lCount != 0) {
 	    int i = 0;
-	    while(command[lCount + i] != '\0') {
-              command[i] = command[lCount + i];
+	    while(commandPtr[lCount + i] != '\0') {
+              commandPtr[i] = commandPtr[lCount + i];
 	      i++;
 	    }
-            command[i] = '\0';
+            commandPtr[i] = '\0';
           }
       }
-   
-   return command;
 }
