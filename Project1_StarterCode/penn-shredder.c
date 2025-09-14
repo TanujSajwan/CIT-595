@@ -52,20 +52,24 @@ void writeToStdout(char *text);
  *
  * DO NOT modify this function, it is correctly implemented for you.
  */
-int main(int argc, char **argv) {
+int main(int argc, char **argv)
+{
     registerSignalHandlers();
 
     int timeout = 0;
-    if (argc == 2) {
+    if (argc == 2)
+    {
         timeout = atoi(argv[1]);
     }
 
-    if (timeout < 0) {
+    if (timeout < 0)
+    {
         writeToStdout("Invalid input detected. Ignoring timeout value.\n");
         timeout = 0;
     }
 
-    while (1) {
+    while (1)
+    {
         executeShell(timeout);
     }
 
@@ -79,8 +83,10 @@ int main(int argc, char **argv) {
  *
  * DO NOT modify this function, it is correctly implemented for you.
  */
-void killChildProcess() {
-    if (kill(childPid, SIGKILL) == -1) {
+void killChildProcess()
+{
+    if (kill(childPid, SIGKILL) == -1)
+    {
         perror("Error in kill");
         exit(EXIT_FAILURE);
     }
@@ -88,22 +94,24 @@ void killChildProcess() {
 
 /* Signal handler for SIGALRM.
  *
- * It should kill the child process.
+ * Kills the child process if childPid is non-zero.
  *
- * It should then print out penn-shredder's catchphrase to standard output.
+ * Its then print out penn-shredder's catchphrase to standard output.
  *
- * If no child process currently exists, it should take no action.
+ * And then cancel the alarm by passing zero to alarm signal.
  *
- * TODO: implement in project1b.
+ * Takes no action if the child process does not exist.
  */
-void alarmHandler(int sig) {
-     if(sig == SIGALRM){
-        if(childPid != 0)
-	{
-	  killChildProcess();
-          writeToStdout("Bwahaha ... tonight I dine on turtle soup\n");	
-	}
-     }
+void alarmHandler(int sig)
+{
+    if (sig == SIGALRM)
+    {
+        if (childPid != 0)
+        {
+            killChildProcess();
+            writeToStdout("Bwahaha ... tonight I dine on turtle soup\n");
+        }
+    }
 }
 
 /* Signal handler for SIGINT.
@@ -115,18 +123,19 @@ void alarmHandler(int sig) {
  * Takes no action on  parent process and its execution.
  *
  * When a user enters Control+C, this sends the SIGINT signal to the program.
- * If this function is registered to run on SIGINT, 
+ * If this function is registered to run on SIGINT,
  * it will run the function body instead of the default behaviour.
  * Read the manual pages for signal (section 7) to see the default behaviour of all signals.
  *
  * DO NOT modify this function, it is correctly implemented for you.
  */
-void sigintHandler(int sig) {
-    if (childPid != 0) {
+void sigintHandler(int sig)
+{
+    if (childPid != 0)
+    {
         killChildProcess();
     }
 }
-
 
 /* Registers SIGALRM and SIGINT handlers with corresponding functions.
  *
@@ -137,85 +146,87 @@ void sigintHandler(int sig) {
  *
  * The SIGINT portion is implemented correctly for you.
  */
-void registerSignalHandlers() {    
-    if (signal(SIGINT, sigintHandler) == SIG_ERR) {
-       perror("Error in signal");
-       exit(EXIT_FAILURE);
+void registerSignalHandlers()
+{
+    if (signal(SIGINT, sigintHandler) == SIG_ERR)
+    {
+        perror("Error in signal");
+        exit(EXIT_FAILURE);
     }
-    if(signal(SIGALRM, alarmHandler) == SIG_ERR) {
-      perror("Error in signal");
-      exit(EXIT_FAILURE);
+    if (signal(SIGALRM, alarmHandler) == SIG_ERR)
+    {
+        perror("Error in signal");
+        exit(EXIT_FAILURE);
     }
 }
 
 /* Prints the shell prompt and waits for input from user.
  *
- * It then creates a child process which executes the command.
+ * Starts alarm with timeout argument.
  *
- * The parent process waits for the child and checks that
- * it was either signalled or exited.
+ * Then it validates user input to make sure its not NULL,
+ * not just new line and not of zero length.
  *
- * TODO: you may modify this function for project1a and project1b.
+ * It then creates a child process and exits if there is 
+ * an error creating child process.
+ * 
+ * Parent process waits for child process to finish.
  *
- * TODO: implement the alarm portion in project1b.
- * Use the timeout argument to start an alarm of that timeout period.
+ * Child process ignores SIGINT signal and executes
+ * user input. It exits if any error in execution.
+ *
+ * After child process finishes, parent process continues 
+ * and set childPid to zero.
+ *
+ * At last it cancels the alarm and frees up the allocated heap memory.
+ *
  * */
-void executeShell(int timeout) {
-    char *command = (char *) malloc(INPUT_SIZE);
-    int status;    
+void executeShell(int timeout)
+{
+    char *command = (char *)malloc(INPUT_SIZE);
+    int status;
     char minishell[] = "penn-shredder# ";
     writeToStdout(minishell);
-    
-    printf("ChildPID1 %d\n",childPid);
-    fflush(stdout);
 
     getCommandFromInput(command);
     alarm(timeout);
-    
-    if (command != NULL && command[0] != '\n' && strlen(command) != 0) {
- 
-        printf("ChildPID2 %d\n",childPid);
-        fflush(stdout);	 
-        
-	childPid = fork();
 
-        printf("ChildPID3 %d\n",childPid);
-	fflush(stdout);
+    if (command != NULL && command[0] != '\n' && strlen(command) != 0)
+    {
 
-        if (childPid < 0) {
+        childPid = fork();
+
+        if (childPid < 0)
+        {
             perror("Error in creating child process");
             exit(EXIT_FAILURE);
-        }        
-	if (childPid == 0) {	    
-            
-            printf("ChildPID4 %d\n",childPid);
-	    fflush(stdout);
+        }
+        if (childPid == 0)
+        {
+            signal(SIGINT, SIG_IGN);
+            char *const envVariables[] = {NULL};
+            char *const args[] = {command, NULL};
 
-	    signal(SIGINT,SIG_IGN);	
-	    char *const envVariables[] = {NULL};
-            char *const args[] = {command, NULL};	    
-	    
-	    if (execve(command, args, envVariables) == -1) {
+            if (execve(command, args, envVariables) == -1)
+            {
                 perror("Error in execve");
                 exit(EXIT_FAILURE);
             }
-        } else 
-	{   //signal(SIGINT,SIG_IGN);	
-            printf("ChildPID5 %d\n",childPid);
-            fflush(stdout);
-            do {
-                if (wait(&status) == -1) {
+        }
+        else
+        {
+            do
+            {
+                if (wait(&status) == -1)
+                {
                     perror("Error in child process termination");
                     exit(EXIT_FAILURE);
                 }
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
-         childPid = 0;
-	 printf("ChildPID6 %d\n",childPid);
-	 fflush(stdout);  
-	}
+            childPid = 0;
+        }
     }
 
-    //Free allocated heap memory
     alarm(0);
     free(command);
 }
@@ -226,17 +237,23 @@ void executeShell(int timeout) {
  *
  * DO NOT modify this function, it is correctly implemnted for you.
  */
-void writeToStdout(char *text) {
-    if (write(STDOUT_FILENO, text, strlen(text)) == -1) {
+void writeToStdout(char *text)
+{
+    if (write(STDOUT_FILENO, text, strlen(text)) == -1)
+    {
         perror("Error in write");
         exit(EXIT_FAILURE);
     }
 }
 
-/* Reads input from standard input using `read` system call.
+/* Assign memory in heap for user input.
+ *
+ * Reads input from standard input using `read` system call.
  * You are not permitted to use other functions like `fgets`.
  *
- * If the user enters Control+D from the keyboard,
+ * If there is an issue with read, it exits with failure.
+ *
+ * If the user enters Control+D without text from the keyboard,
  * penn-shredder exits immediately.
  *
  * If the user enters text followed by Control+D,
@@ -246,62 +263,64 @@ void writeToStdout(char *text) {
  * This is not a character that can be read.  It just tells `read` that
  * there is no more data to read from the keyboard.
  *
- * The leading and trailing spaces must be removed from the user input.
+ * If user input is valid, it then terminates it with null terminator.
  *
- * The string must be NULL-terminated.
+ * It then removes trailing spcaes, new lines, tabs and leading spaces 
+ * from the user input.
  *
- * Note that the starter code is hardcoded to return "/bin/ls",
- * which will cause an infinite loop as provided.
+ * At last returns formatted user input back to caller function.
  *
- * TODO: implement this function for project1a.
  */
-void getCommandFromInput(char *commandPtr) 
+void getCommandFromInput(char *commandPtr)
 {
-  //assign memory for user input
-  // char *command = (char *) malloc(INPUT_SIZE);
-  int numBytes = read(STDIN_FILENO, commandPtr, INPUT_SIZE-1);
+    int numBytes = read(STDIN_FILENO, commandPtr, INPUT_SIZE - 1);
 
-  if(numBytes < 0) {
-	  //Handel errors if any in user input
-          perror("Error in read");
-	  exit(EXIT_FAILURE);
-  }
-  else if(numBytes == 0) {
-	  //ctrl-D without text then exit
-          writeToStdout("\n"); 
-	  exit(0);      
-       }
-  else if(numBytes > 0) {  
-	  //null terminate the user input
-          commandPtr[numBytes] = '\0';
-          
-          //remove trailing spaces, new line and tabs
-          int tCount = strlen(commandPtr) - 1;
-	  
-	  while(tCount > 0) {
-              if(commandPtr[tCount] == ' ' ||
-	         commandPtr[tCount] == '\n' ||
-		 commandPtr[tCount] == '\t') {
-                 tCount--; 
-	      } 
-	      else break;
-	  } 
-	  commandPtr[tCount + 1] = '\0';            
+    if (numBytes < 0)
+    {
+        perror("Error in read");
+        exit(EXIT_FAILURE);
+    }
+    else if (numBytes == 0)
+    {
+        free(commandPtr);
+        writeToStdout("\n");
+        exit(0);
+    }
+    else if (numBytes > 0)
+    {
+        commandPtr[numBytes] = '\0';
 
-	  //remove leading spaces
-	  int lCount = 0;
+        int tCount = strlen(commandPtr) - 1;
 
-	  while(commandPtr[lCount] == ' ' ||
-		commandPtr[lCount] == '\t') {
-		  lCount++;
-          }
-	  if(lCount != 0) {
-	    int i = 0;
-	    while(commandPtr[lCount + i] != '\0') {
-              commandPtr[i] = commandPtr[lCount + i];
-	      i++;
-	    }
+        while (tCount > 0)
+        {
+            if (commandPtr[tCount] == ' ' ||
+                commandPtr[tCount] == '\n' ||
+                commandPtr[tCount] == '\t')
+            {
+                tCount--;
+            }
+            else
+                break;
+        }
+        commandPtr[tCount + 1] = '\0';
+
+        int lCount = 0;
+
+        while (commandPtr[lCount] == ' ' ||
+               commandPtr[lCount] == '\t')
+        {
+            lCount++;
+        }
+        if (lCount != 0)
+        {
+            int i = 0;
+            while (commandPtr[lCount + i] != '\0')
+            {
+                commandPtr[i] = commandPtr[lCount + i];
+                i++;
+            }
             commandPtr[i] = '\0';
-          }
-      }
+        }
+    }
 }
