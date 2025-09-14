@@ -187,8 +187,8 @@ void executeShell(int timeout)
 {
     char *command = (char *)malloc(INPUT_SIZE);
     int status;
-    char minishell[] = "penn-shredder# ";
-    writeToStdout(minishell);
+    char miniShell[] = "penn-shredder# ";
+    writeToStdout(miniShell);
 
     getCommandFromInput(command);
     alarm(timeout);
