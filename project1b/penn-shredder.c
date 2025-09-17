@@ -163,7 +163,7 @@ void registerSignalHandlers()
 
 /* Allocate heap memory for user input. 
  *
- * Prints the shell prompt and waits for uesre input.
+ * Prints the shell prompt and waits for user input.
  *
  * Starts alarm with timeout argument.
  *
@@ -267,7 +267,6 @@ void writeToStdout(char *text)
  *
  * It then removes trailing spcaes, new lines, tabs and leading spaces
  * from the user input.
- *
  */
 void getCommandFromInput(char *commandPtr)
 {
