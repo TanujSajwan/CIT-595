@@ -287,34 +287,34 @@ void getCommandFromInput(char *commandPtr)
     {
         commandPtr[numBytes] = '\0';
 
-        int tCount = strlen(commandPtr) - 1;
+        int trailingSpaceCount = strlen(commandPtr) - 1;
 
-        while (tCount > 0)
+        while (trailingSpaceCount > 0)
         {
-            if (commandPtr[tCount] == ' ' ||
-                commandPtr[tCount] == '\n' ||
-                commandPtr[tCount] == '\t')
+            if (commandPtr[trailingSpaceCount] == ' ' ||
+                commandPtr[trailingSpaceCount] == '\n' ||
+                commandPtr[trailingSpaceCount] == '\t')
             {
-                tCount--;
+                trailingSpaceCount--;
             }
             else
                 break;
         }
-        commandPtr[tCount + 1] = '\0';
+        commandPtr[trailingSpaceCount + 1] = '\0';
 
-        int lCount = 0;
+        int leadingSpaceCount = 0;
 
-        while (commandPtr[lCount] == ' ' ||
-               commandPtr[lCount] == '\t')
+        while (commandPtr[leadingSpaceCount] == ' ' ||
+               commandPtr[leadingSpaceCount] == '\t')
         {
-            lCount++;
+            leadingSpaceCount++;
         }
-        if (lCount != 0)
+        if (leadingSpaceCount != 0)
         {
             int i = 0;
-            while (commandPtr[lCount + i] != '\0')
+            while (commandPtr[leadingSpaceCount + i] != '\0')
             {
-                commandPtr[i] = commandPtr[lCount + i];
+                commandPtr[i] = commandPtr[leadingSpaceCount + i];
                 i++;
             }
             commandPtr[i] = '\0';
