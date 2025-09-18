@@ -4,7 +4,7 @@ CC = clang
 # Define CFLAGS for the flags we will want to use with clang
 CFLAGS = -g -Wall
 
-TARGETS = clean c-example
+TARGETS = clean c-example ctrlc_blocked ctrlc_blocked_buggy
 
 # If no arguments are passed to make, it will attempt the 'c-example' target
 default: c-example
@@ -17,7 +17,13 @@ all: $(TARGETS)
 # $@ = complete name of the target
 c-example: c-example.c
 	$(CC) $(CFLAGS) $< -o $@
+ctrlc_blocked: ctrlc_blocked.c
+	$(CC) $(CFLAGS) $< -o $@
+ctrlc_blocked_buggy: ctrlc_blocked_buggy.c
+	$(CC) $(CFLAGS) $< -o $@
 
 # $(RM) is the platform agnostic way to delete a file (here rm -f)
 clean:
 	$(RM) -rf c-example *~ *dSYM
+	$(RM) -rf ctrlc_blocked *~ *dSYM
+	$(RM) -rf ctrlc_blocked_buggy *~ *dSYM
