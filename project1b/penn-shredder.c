@@ -95,12 +95,14 @@ void killChildProcess()
 /* Signal handler for SIGALRM.
  *
  * Kills the child process if childPid is non-zero.
+ * 
+ * Takes no action if the child process does not exist.
+ * 
+ * Takes no action on parent process and its execution.
  *
  * Its then print out penn-shredder's catchphrase to standard output.
  *
  * And then cancel the alarm by passing zero to alarm signal.
- *
- * Takes no action if the child process does not exist.
  */
 void alarmHandler(int sig)
 {
@@ -140,7 +142,7 @@ void sigintHandler(int sig)
 
 /* Registers SIGALRM and SIGINT handlers with corresponding functions.
  *
- * Checks for OS SIGALRM signal based on timer set using alarm system call.
+ * Checks for SIGALRM signal based on timer set using alarm system call.
  *
  * Checks for system call failure and exits program if
  * there is an error.
@@ -165,7 +167,8 @@ void registerSignalHandlers()
  *
  * Prints the shell prompt and waits for user input.
  *
- * Starts alarm with timeout argument.
+ * Starts alarm with timeout value entered by user
+ * while executing penn-shredder executable.
  *
  * Then it validates user input to make sure its not NULL,
  * not just new line and not of zero length.
