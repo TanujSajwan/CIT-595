@@ -39,16 +39,17 @@ pid_t childPid = 0;
  * as long as you update your makefile correctly.
  */
 void executeShell();
-void getCommandFromInput(char *);
+char **getCommandFromInput();
 void killChildProcess();
 void registerSignalHandlers();
 void sigintHandler(int sig);
 void writeToStdout(char *text);
+void redirectionsSTDOUTtoFile(char *stdoutFile); 
+void redirectionsSTDINtoFile(char *stdinFile); 
 
 /* This is the main function.
  *
  * It will register the signal handlers via function call,
- * check for a timeout (for project1b),
  * and call `executeShell` in a loop indefinitely.
  *
  * DO NOT modify this function, it is correctly implemented for you.
@@ -147,51 +148,40 @@ void registerSignalHandlers()
  */
 void executeShell()
 {
-    char *command = (char *)malloc(INPUT_SIZE);
+    char **commandArray;
     int status;
     char miniShell[] = "penn-sh# ";
     writeToStdout(miniShell);
 
-    getCommandFromInput(command);
+    commandArray = getCommandFromInput();
 
-    if (command != NULL && command[0] != '\n' && strlen(command) != 0)
+    if (commandArray != NULL)
     {
         childPid = fork();
 
         if (childPid < 0)
         {
             perror("Error in creating child process");
-            free(command);
+            free(commandArray);
             exit(EXIT_FAILURE);
         }
         if (childPid == 0) //child process
         {
             signal(SIGINT, SIG_IGN);
-
-            //parase the command
-            TOKENIZER *tokenizer;
-            char *tok;
-            char *args[INPUT_SIZE -1]; //array to store individual tokens as arguments
-            int tokCount = 0;
-
-            /* tokenize string */
-            tokenizer = init_tokenizer(command);
-            while ((tok = get_next_token(tokenizer)) != NULL)
-            {
-                args[tokCount++] = tok;
-                //free(tok); /* free the token now that we're done with it */
-            }
-            args[tokCount] = '\0';
-
-            free_tokenizer(tokenizer); /* free memory */
-
+           
             //find redirection symbols
             char *stdoutFile = NULL;
             char *stdinFile = NULL;
+            int tokCount = 0;
+        
+            while(commandArray[tokCount] != NULL)
+            {
+                tokCount++;
+            }
 
             for(int i = 0; i < tokCount; i++)
             {
-                if(strcmp(args[i], ">") == 0)
+                if(strcmp(commandArray[i], ">") == 0)
                 {
                     if(stdoutFile != NULL)
                     {
@@ -200,8 +190,9 @@ void executeShell()
                     }
                     if( i + 1 < tokCount)
                     {
-                        stdoutFile = args[i+1];
-                        args[i] = NULL; //end of command
+                        stdoutFile = commandArray[i+1];
+                        commandArray[i] = NULL; //end of command
+                        redirectionsSTDOUTtoFile(stdoutFile);
                     }
                     else
                     {
@@ -209,7 +200,7 @@ void executeShell()
                         exit(EXIT_FAILURE);
                     }
                  }
-                else if(strcmp(args[i], "<") == 0)
+                else if(strcmp(commandArray[i], "<") == 0)
                 {
                     if(stdinFile != NULL)
                     {
@@ -218,8 +209,9 @@ void executeShell()
                     }
                     if(i + 1 < tokCount)
                     {
-                        stdinFile = args[i+1];
-                        args[i] = NULL; //end of command
+                        stdinFile = commandArray[i+1];
+                        commandArray[i] = NULL; //end of command
+                        redirectionsSTDINtoFile(stdinFile);
                     }
                     else
                     {
@@ -229,38 +221,15 @@ void executeShell()
                 }
             }
 
-            if(stdoutFile) //Handle STDOUT redirection
-            {
-                int stdoutFd = open(stdoutFile, O_CREAT | O_WRONLY | O_TRUNC, 0644);
-                if(stdoutFd < 0)
-                {
-                    perror("Error: in opening output file");
-                    exit(EXIT_FAILURE);
-                }
-                dup2(stdoutFd, STDOUT_FILENO);
-                close(stdoutFd);
-            }
-            if (stdinFile) //handle STDIN redirection  
-            {
-                int stdinFd = open(stdinFile, O_RDONLY);
-                if(stdinFd < 0)
-                {
-                    perror("Error: in opening output file");
-                    exit(EXIT_FAILURE);
-                }
-                dup2(stdinFd, STDIN_FILENO);
-                close(stdinFd);
-            }
-            
-            if (execvp(args[0], args) == -1)
+            if (execvp(commandArray[0], commandArray) == -1)
             {
                 perror("Error in execve");
-                free(command);
+                free(commandArray);
                 exit(EXIT_FAILURE);
             }
         }
         else
-        {
+        { //parent process
             do
             {
                 if (wait(&status) == -1)
@@ -273,7 +242,7 @@ void executeShell()
         }
     }
 
-    free(command);
+    free(commandArray);
 }
 
 /* Writes particular text to standard output.
@@ -311,9 +280,11 @@ void writeToStdout(char *text)
  * It then removes trailing spcaes, new lines, tabs and leading spaces
  * from the user input.
  */
-void getCommandFromInput(char *commandPtr)
+char **getCommandFromInput()
 {
-    int numBytes = read(STDIN_FILENO, commandPtr, INPUT_SIZE - 1);
+    char userInput[INPUT_SIZE]; 
+
+    int numBytes = read(STDIN_FILENO, userInput, INPUT_SIZE - 1);
 
     if (numBytes < 0)
     {
@@ -322,51 +293,91 @@ void getCommandFromInput(char *commandPtr)
     }
     else if (numBytes == 0)
     {
-        free(commandPtr);
-        writeToStdout("\n");
         exit(EXIT_SUCCESS);
     }
-    else if (numBytes > 0)
+    userInput[numBytes] = '\0'; // terminate user input with null character
+
+    int startIndex = 0;
+    int endIndex = numBytes - 1;
+
+    // find user input start and end index after removing leading and trailing spaces, new lines and tabs
+    while (userInput[startIndex] == ' ' || userInput[startIndex] == '\t' || userInput[startIndex] == '\n')
     {
-        commandPtr[numBytes] = '\0';
-
-        int trailingSpaceCount = strlen(commandPtr) - 1;
-
-        while (trailingSpaceCount > 0)
-        {
-            if (commandPtr[trailingSpaceCount] == ' ' ||
-                commandPtr[trailingSpaceCount] == '\n' ||
-                commandPtr[trailingSpaceCount] == '\t')
-            {
-                trailingSpaceCount--;
-            }
-            else
-                break;
-        }
-        commandPtr[trailingSpaceCount + 1] = '\0';
-
-        int leadingSpaceCount = 0;
-
-        while (commandPtr[leadingSpaceCount] == ' ' ||
-               commandPtr[leadingSpaceCount] == '\t')
-        {
-            leadingSpaceCount++;
-        }
-        if (leadingSpaceCount != 0)
-        {
-            int i = 0;
-            while (commandPtr[leadingSpaceCount + i] != '\0')
-            {
-                commandPtr[i] = commandPtr[leadingSpaceCount + i];
-                i++;
-            }
-            commandPtr[i] = '\0';
-        }
+        startIndex++;
     }
+    
+    while (endIndex >= startIndex && (endIndex == ' ' || endIndex == '\t' || endIndex == '\n' ))
+    {
+        endIndex--;
+    }
+    userInput[endIndex + 1] = '\0'; //terminate after last non space character
 
-    //parse the command to handle redirection
+    //move array elements to new start index
+    int index  = 0;
+    for(int i = startIndex; i <= endIndex; i++)
+    {
+        userInput[index++] = userInput[i];
+    }
+    userInput[index] = '\0'; //terminate the string
 
-    //return array of tokens
+    // parse command to tokens and assign each token to a tokenList
+    char *command = userInput;
+    TOKENIZER *tokenizer;
+    char *token;
+    int tokCount = 0;
+    char **tokenList = malloc(sizeof(char*) * (INPUT_SIZE +1)); //array to store individual token  
+    if(tokenList == NULL)
+    {
+        perror("Error in malloc");
+        exit(EXIT_FAILURE);
+    }  
+
+    tokenizer = init_tokenizer(command);
+    while ((token = get_next_token(tokenizer)) != NULL)
+    {
+        tokenList[tokCount++] = token;
+    }
+    tokenList[tokCount] = '\0';
+
+    free_tokenizer(tokenizer);
+
+    return tokenList;    
 }
- 
 
+/*
+*open the file stdoutFile for writing and redirect standard output to this file
+*If any error in opening file, exit with failure
+*
+*use dup2 to redirect standard output to this file
+*close the file descriptor after duplicating
+*/
+void redirectionsSTDOUTtoFile(char *stdoutFile)
+{
+    int stdoutFd = open(stdoutFile, O_CREAT | O_WRONLY | O_TRUNC, 0644);
+    if (stdoutFd < 0)
+    {
+        perror("Error: in opening output file");
+        exit(EXIT_FAILURE);
+    }
+    dup2(stdoutFd, STDOUT_FILENO);
+    close(stdoutFd);
+}
+
+/*
+*open the file stdinFile for reading and redirect standard input to this file
+*If any error in opening file, exit with failure
+*
+*use dup2 to redirect standard input to this file
+*close the file descriptor after duplicating
+*/
+void redirectionsSTDINtoFile(char *stdinFile)
+{
+    int stdinFd = open(stdinFile, O_RDONLY);
+    if (stdinFd < 0)
+    {
+        perror("Error: in opening output file");
+        exit(EXIT_FAILURE);
+    }
+    dup2(stdinFd, STDIN_FILENO);
+    close(stdinFd);
+}
