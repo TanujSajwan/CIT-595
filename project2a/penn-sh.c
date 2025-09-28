@@ -228,10 +228,8 @@ void executeShell()
             if (execvp(commandArray[0], commandArray) == -1)
             {
                 perror("Error in execve");
-                free(commandArray);
                 exit(EXIT_FAILURE);
             }
-            //on error print No such file or directory
         }
         else
         { //parent process
@@ -246,7 +244,13 @@ void executeShell()
             childPid = 0;
         }
     }
-
+    
+    
+    //free allocated heap memory for individual token and then for commandArray
+    for(int i =0 ; commandArray[i] != NULL; i++)
+    {
+        free(commandArray[i]);
+    }
     free(commandArray);
 }
 
