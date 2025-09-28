@@ -5,10 +5,10 @@ CC = gcc
 CFLAGS = -g -Wall
 
 # Define TARGETS to be the targets to be run when calling 'make all'
-TARGETS = clean token-shell penn-sh
+TARGETS = clean penn-sh
 
 # Define SRCS to be the source files needed to compile 'token-shell'
-SRCS = tokenizer.h tokenizer.c penn-sh.c
+SRCS = tokenizer.c penn-sh.c 
 
 # Define PHONY targets to prevent make from confusing the phony target with the same file names
 .PHONY: clean all
@@ -22,11 +22,9 @@ all: $(TARGETS)
 # List of targets
 # $^ = names of all the prerequisites, with spaces between them
 # $@ = complete name of the target
-token-shell: $(SRCS)
-	$(CC) $(CFLAGS) $^ -o $@
 penn-sh: $(SRCS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 # $(RM) is the platform agnostic way to delete a file (here rm -f)
 clean:
-	$(RM) token-shell penn-sh 
+	$(RM) penn-sh 

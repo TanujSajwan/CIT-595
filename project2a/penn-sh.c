@@ -6,8 +6,9 @@
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include "tokenizer.h"
 #include <fcntl.h>
+#include "tokenizer.h"
+
 
 /* Macro to universaly define the size of the input.
  *
@@ -185,7 +186,7 @@ void executeShell()
                 {
                     if(stdoutFile != NULL)
                     {
-                        writeToStdout("Invalid: Multiple standard output redirects\n");
+                        perror("Invalid: Multiple standard output redirects\n");
                         exit(EXIT_FAILURE);
                     }
                     if( i + 1 < tokCount)
@@ -196,7 +197,7 @@ void executeShell()
                     }
                     else
                     {
-                        writeToStdout("Error: No output file specified for redirection\n");
+                        perror("Invalid: No output file specified for redirection\n");
                         exit(EXIT_FAILURE);
                     }
                  }
@@ -204,7 +205,7 @@ void executeShell()
                 {
                     if(stdinFile != NULL)
                     {
-                        writeToStdout("Invalid: Multiple standard input redirects or redirect in invalid location\n");
+                        perror("Invalid: Multiple standard input redirects or redirect in invalid location\n");
                         exit(EXIT_FAILURE);
                     }
                     if(i + 1 < tokCount)
@@ -215,18 +216,20 @@ void executeShell()
                     }
                     else
                     {
-                        writeToStdout("Error: No input file specified for redirection\n");
+                        perror("Invalid: No input file specified for redirection\n");
                         exit(EXIT_FAILURE);
                     }
                 }
             }
 
+            //execute command
             if (execvp(commandArray[0], commandArray) == -1)
             {
                 perror("Error in execve");
                 free(commandArray);
                 exit(EXIT_FAILURE);
             }
+            //on error print No such file or directory
         }
         else
         { //parent process
@@ -297,29 +300,6 @@ char **getCommandFromInput()
     }
     userInput[numBytes] = '\0'; // terminate user input with null character
 
-    int startIndex = 0;
-    int endIndex = numBytes - 1;
-
-    // find user input start and end index after removing leading and trailing spaces, new lines and tabs
-    while (userInput[startIndex] == ' ' || userInput[startIndex] == '\t' || userInput[startIndex] == '\n')
-    {
-        startIndex++;
-    }
-    
-    while (endIndex >= startIndex && (endIndex == ' ' || endIndex == '\t' || endIndex == '\n' ))
-    {
-        endIndex--;
-    }
-    userInput[endIndex + 1] = '\0'; //terminate after last non space character
-
-    //move array elements to new start index
-    int index  = 0;
-    for(int i = startIndex; i <= endIndex; i++)
-    {
-        userInput[index++] = userInput[i];
-    }
-    userInput[index] = '\0'; //terminate the string
-
     // parse command to tokens and assign each token to a tokenList
     char *command = userInput;
     TOKENIZER *tokenizer;
@@ -353,10 +333,10 @@ char **getCommandFromInput()
 */
 void redirectionsSTDOUTtoFile(char *stdoutFile)
 {
-    int stdoutFd = open(stdoutFile, O_CREAT | O_WRONLY | O_TRUNC, 0644);
+    int stdoutFd = open(stdoutFile, O_WRONLY | O_TRUNC | O_CREAT, 0644);
     if (stdoutFd < 0)
     {
-        perror("Error: in opening output file");
+        perror("Invalid standard input redirect");
         exit(EXIT_FAILURE);
     }
     dup2(stdoutFd, STDOUT_FILENO);
@@ -375,7 +355,7 @@ void redirectionsSTDINtoFile(char *stdinFile)
     int stdinFd = open(stdinFile, O_RDONLY);
     if (stdinFd < 0)
     {
-        perror("Error: in opening output file");
+        perror("Invalid standard input redirect");
         exit(EXIT_FAILURE);
     }
     dup2(stdinFd, STDIN_FILENO);
