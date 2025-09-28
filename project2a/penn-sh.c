@@ -7,7 +7,6 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <fcntl.h>
-#include <errno.h>
 #include "tokenizer.h"
 
 
@@ -49,6 +48,7 @@ void writeToStdout(char *text);
 void writeToStderr(char *text);
 void redirectionsSTDOUTtoFile(char *stdoutFile); 
 void redirectionsSTDINtoFile(char *stdinFile); 
+void freeAllocatedHeapMemory(char **commandArray);
 
 /* This is the main function.
  *
@@ -153,7 +153,7 @@ void executeShell()
 
     commandArray = getCommandFromInput();
 
-    if (commandArray != NULL)
+    if (commandArray != NULL && commandArray[0] != NULL)
     {
         childPid = fork();
 
@@ -239,11 +239,7 @@ void executeShell()
         }
     }
         
-    for(int i =0 ; commandArray[i] != NULL; i++)
-    {
-        free(commandArray[i]);
-    }
-    free(commandArray);
+   freeAllocatedHeapMemory(commandArray);
 }
 
 /* Writes particular text to standard output.
@@ -373,4 +369,13 @@ void redirectionsSTDINtoFile(char *stdinFile)
     }
     dup2(stdinFd, STDIN_FILENO);
     close(stdinFd);
+}
+
+void freeAllocatedHeapMemory(char **commandArray)
+{
+    for(int i =0 ; commandArray[i] != NULL; i++)
+    {
+        free(commandArray[i]);
+    }
+    free(commandArray);
 }
