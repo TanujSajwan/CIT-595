@@ -7,6 +7,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <errno.h>
 #include "tokenizer.h"
 
 
@@ -45,6 +46,7 @@ void killChildProcess();
 void registerSignalHandlers();
 void sigintHandler(int sig);
 void writeToStdout(char *text);
+void writeToStderr(char *text);
 void redirectionsSTDOUTtoFile(char *stdoutFile); 
 void redirectionsSTDINtoFile(char *stdinFile); 
 
@@ -186,7 +188,7 @@ void executeShell()
                 {
                     if(stdoutFile != NULL)
                     {
-                        perror("Invalid: Multiple standard output redirects\n");
+                        writeToStderr("Invalid: Multiple standard output redirects\n");
                         exit(EXIT_FAILURE);
                     }
                     if( i + 1 < tokCount)
@@ -197,7 +199,7 @@ void executeShell()
                     }
                     else
                     {
-                        perror("Invalid: No output file specified for redirection\n");
+                        writeToStderr("Invalid: No output file specified for redirection\n");
                         exit(EXIT_FAILURE);
                     }
                  }
@@ -205,7 +207,7 @@ void executeShell()
                 {
                     if(stdinFile != NULL)
                     {
-                        perror("Invalid: Multiple standard input redirects or redirect in invalid location\n");
+                        writeToStderr("Invalid: Multiple standard input redirects or redirect in invalid location\n");
                         exit(EXIT_FAILURE);
                     }
                     if(i + 1 < tokCount)
@@ -216,7 +218,7 @@ void executeShell()
                     }
                     else
                     {
-                        perror("Invalid: No input file specified for redirection\n");
+                        writeToStderr("Invalid: No input file specified for redirection\n");
                         exit(EXIT_FAILURE);
                     }
                 }
@@ -259,6 +261,16 @@ void writeToStdout(char *text)
     if (write(STDOUT_FILENO, text, strlen(text)) == -1)
     {
         perror("Error in write");
+        exit(EXIT_FAILURE);
+    }
+}
+
+
+void writeToStderr(char *text)
+{
+    if (write(STDERR_FILENO, text, strlen(text)) == -1)
+    {
+        perror("Error in write to stderr");
         exit(EXIT_FAILURE);
     }
 }
