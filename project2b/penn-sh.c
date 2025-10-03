@@ -176,13 +176,88 @@ void executeShell()
             char **commandArray2 = createArrayOfTokensAfterPipe(commandArray);
 
             // execute piped command
+            int fd[2];
+            if(pipe(fd) == -1)
+            {
+                perror("Error in pipe");
+                //free commandArray1 and commandArray2
+                exit(EXIT_FAILURE);
+            }
+
+            //fork both child processes
+            pid_t childPid1 = fork();
+            if(childPid1 < 0)
+            {
+                perror("Error in creating child process");
+                //free commandArray1 and commandArray2
+                exit(EXIT_FAILURE);
+            }
+
+            //writer process
+            if(childPid1 == 0)
+            {
+                printf("Executing before piped command\n");
+                fflush(stdout);
+                close(fd[0]); // close read end
+                dup2(fd[1], STDOUT_FILENO);
+                close(fd[1]);
+                if(execvp(commandArray1[0], commandArray1) == -1)
+                {
+                    perror("Error in execve");
+                    //free commandArray1 and commandArray2
+                    exit(EXIT_FAILURE); 
+                }
+            }
+
+            //reader process
+            pid_t childPid2 = fork();
+            if(childPid2 < 0)
+            {
+                perror("Error in creating child process");
+                //free commandArray1 and commandArray2
+                exit(EXIT_FAILURE);
+            }
+
+            if(childPid2 == 0)
+            {
+                printf("Executing after piped command\n");
+                fflush(stdout);
+                close(fd[1]); // close write end
+                dup2(fd[0], STDIN_FILENO);
+                close(fd[0]);
+                if(execvp(commandArray2[0], commandArray2) == -1)
+                {
+                    perror("Error in execve");
+                    //free commandArray1 and commandArray2
+                    exit(EXIT_FAILURE);     
+                }
+            }
+
+            //close both ends of pipe in parent process
+            close(fd[0]);
+            close(fd[1]);
+
+            //parent process waits for both child processes to finish
+            waitpid(childPid1, NULL, 0);
+            waitpid(childPid2, NULL, 0);
+
+            //set both child pids to 0
+            childPid1 = 0;
+            childPid2 = 0;
+            
+            //free up heap memory allocated for both command array1 and command array2 
+            freeAllocatedHeapMemory(commandArray1);
+            freeAllocatedHeapMemory(commandArray2);
+
         }
         else
         {
             executeRedirectionCommand(commandArray);
         }
     }
-        
+   
+    
+   //free up heap memory allocated for command array
    freeAllocatedHeapMemory(commandArray);
 }
 
@@ -328,9 +403,6 @@ void freeAllocatedHeapMemory(char **commandArray)
 */
 void executeRedirectionCommand(char **commandArray)
 {
-    printf("Executing redirection command\n");
-    fflush(stdout);
-
     int status;
     childPid = fork();
 
@@ -343,6 +415,9 @@ void executeRedirectionCommand(char **commandArray)
     // this is child process
     if (childPid == 0)
     {
+        printf("Executing redirection command\n");
+        fflush(stdout);
+
         signal(SIGINT, SIG_IGN);
 
         char *stdoutFile = NULL;
@@ -422,7 +497,7 @@ void executeRedirectionCommand(char **commandArray)
 */
 char **createArrayOfTokensBeforePipe(char **commandArray)
 {
-    char **arrayBeforePipe = malloc(sizeof(char *));
+    char **arrayBeforePipe = malloc(sizeof(char *) *(INPUT_SIZE));
     if(arrayBeforePipe == NULL)
     {
         perror("Error in malloc");
@@ -432,10 +507,12 @@ char **createArrayOfTokensBeforePipe(char **commandArray)
     int i = 0;
     while(commandArray != NULL && strcmp(commandArray[i], "|") !=0)
     {
-        arrayBeforePipe[i] = commandArray[i];
+        arrayBeforePipe[i] = malloc(sizeof(char) * (strlen(commandArray[i]) + 1));
+        strcpy(arrayBeforePipe[i],commandArray[i]); //assigning address
         i++;
     }
 
+    arrayBeforePipe[i] = NULL;    
     return arrayBeforePipe;
 }
 
@@ -443,7 +520,7 @@ char **createArrayOfTokensBeforePipe(char **commandArray)
 */
 char **createArrayOfTokensAfterPipe(char **commandArray)
 {
-    char **arrayAfterPipe = malloc(sizeof(char*)); 
+    char **arrayAfterPipe = malloc(sizeof(char*) *INPUT_SIZE); 
     bool pipeFound = false;
     int j = 0;
 
@@ -451,7 +528,9 @@ char **createArrayOfTokensAfterPipe(char **commandArray)
     {
         if (pipeFound)
         {
-            arrayAfterPipe[j++] = commandArray[i];
+            arrayAfterPipe[j] = malloc(sizeof(char) * (strlen(commandArray[i]) + 1));
+            strcpy(arrayAfterPipe[j], commandArray[i]);
+            j++;
         }
         if (strcmp(commandArray[i], "|") == 0)
         {
