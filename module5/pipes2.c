@@ -7,18 +7,20 @@
 
 #define ARRAY_SIZE 10 // assume args array has less than 10 arguments
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[])
+{
   // create a pipe for communication between child processes
   int fd[2];
   pipe(fd);
 
   // create one child process for ls
   pid_t pid1 = fork();
-  if (pid1 == 0) {
-    close(fd[0]); // close read end
+  if (pid1 == 0)
+  {
+    close(fd[0]);               // close read end
     dup2(fd[1], STDOUT_FILENO); // pipe output redirection
-    close(fd[1]); // close duplicate write end
-    char * args[ARRAY_SIZE];
+    close(fd[1]);               // close duplicate write end
+    char *args[ARRAY_SIZE];
     args[0] = "ls";
     args[1] = "-l";
     args[2] = NULL; // arguments array should be NULL terminated
@@ -27,10 +29,11 @@ int main(int argc, char *argv[]) {
 
   // create another child process for more
   pid_t pid2 = fork();
-  if (pid2 == 0) {
-    close(fd[1]); // close write end
-    dup2(fd[0], STDIN_FILENO);  // pipe input redirection
-    close(fd[0]); // close duplicate read end
+  if (pid2 == 0)
+  {
+    close(fd[1]);              // close write end
+    dup2(fd[0], STDIN_FILENO); // pipe input redirection
+    close(fd[0]);              // close duplicate read end
     char *args[ARRAY_SIZE];
     args[0] = "more";
     args[1] = NULL;
@@ -43,7 +46,8 @@ int main(int argc, char *argv[]) {
 
   // wait for all child processes to finish
   int status;
-  while (waitpid(-1, &status, 0) > 0) {
+  while (waitpid(-1, &status, 0) > 0)
+  {
     // do nothing
   }
 
