@@ -52,8 +52,8 @@ void freeAllocatedHeapMemory(char **commandArray);
 void executeRedirectionCommand(char **commandArray);
 char **createArrayOfTokensBeforePipe(char **commandArray);
 char **createArrayOfTokensAfterPipe(char **commandArray);
-char **redirectionPipeWriterProcess(char **commandArray);
-char **redirectionPipeReaderProcess(char **commandArray);
+char **redirectionsPipeWriterProcess(char **commandArray);
+char **redirectionsPipeReaderProcess(char **commandArray);
 
 /* This is the main function.
  *
@@ -181,7 +181,9 @@ void executeShell()
             if (pipe(fd) == -1)
             {
                 perror("Error in pipe");
-                // free commandArray1 and commandArray2
+                freeAllocatedHeapMemory(commandArray);
+                freeAllocatedHeapMemory(commandArray1);
+                freeAllocatedHeapMemory(commandArray2);
                 exit(EXIT_FAILURE);
             }
 
@@ -190,19 +192,19 @@ void executeShell()
             if (childPid1 < 0)
             {
                 perror("Error in creating child process");
-                // free commandArray1 and commandArray2
+                freeAllocatedHeapMemory(commandArray);
+                freeAllocatedHeapMemory(commandArray1);
+                freeAllocatedHeapMemory(commandArray2);
                 exit(EXIT_FAILURE);
             }
 
             // writer process
             if (childPid1 == 0)
             {
-                printf("Executing before piped command\n"); //for testing
-                fflush(stdout);
                 char **args1;
 
                 //takes care of redirection in commandArray1
-                args1 = redirectionPipeWriterProcess(commandArray1);
+                args1 = redirectionsPipeWriterProcess(commandArray1);
 
                 close(fd[0]); // close read end
                 dup2(fd[1], STDOUT_FILENO);
@@ -210,7 +212,10 @@ void executeShell()
                 if (execvp(args1[0], args1) == -1)
                 {
                     perror("Error in execve");
-                    // free commandArray1, commandArray2 and args1
+                    freeAllocatedHeapMemory(commandArray);
+                    freeAllocatedHeapMemory(commandArray1);
+                    freeAllocatedHeapMemory(commandArray2);
+                    freeAllocatedHeapMemory(args1);
                     exit(EXIT_FAILURE);
                 }
                 
@@ -223,28 +228,33 @@ void executeShell()
             if (childPid2 < 0)
             {
                 perror("Error in creating child process");
-                // free commandArray1 and commandArray2
+                freeAllocatedHeapMemory(commandArray);
+                freeAllocatedHeapMemory(commandArray1);
+                freeAllocatedHeapMemory(commandArray2);
                 exit(EXIT_FAILURE);
             }
 
             if (childPid2 == 0)
             {
-                printf("Executing after piped command\n"); //for testing
-                fflush(stdout);
                 char **args2;
 
                 //takes care of redirection in commandArray1
-                args2 = redirectionPipeReaderProcess(commandArray2);
+                args2 = redirectionsPipeReaderProcess(commandArray2);
 
                 close(fd[1]); // close write end
                 dup2(fd[0], STDIN_FILENO);
                 close(fd[0]);
-                if (execvp(commandArray2[0], commandArray2) == -1)
+                if (execvp(args2[0], args2) == -1)
                 {
                     perror("Error in execve");
-                    // free commandArray1 and commandArray2
+                    freeAllocatedHeapMemory(commandArray);
+                    freeAllocatedHeapMemory(commandArray1);
+                    freeAllocatedHeapMemory(commandArray2);
+                    freeAllocatedHeapMemory(args2);
                     exit(EXIT_FAILURE);
                 }
+
+                freeAllocatedHeapMemory(args2);
             }
 
             // close both ends of pipe in parent process
@@ -427,9 +437,6 @@ void executeRedirectionCommand(char **commandArray)
     // this is child process
     if (childPid == 0)
     {
-        printf("Executing redirection command\n"); //for testing
-        fflush(stdout);
-
         signal(SIGINT, SIG_IGN);
 
         char *stdoutFile = NULL;
@@ -554,10 +561,10 @@ char **createArrayOfTokensAfterPipe(char **commandArray)
     return arrayAfterPipe;
 }
 
-/*
+/*free memory leak in this
  *
  */
-char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
+char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
 {
     int j = 0;
     char *stdinFile = NULL;
@@ -565,7 +572,7 @@ char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
     if (args1 == NULL)
     {
         perror("Error in malloc");
-        //freeAllocatedHeapMemory(args1);
+        freeAllocatedHeapMemory(args1);
         exit(EXIT_FAILURE);
     }
 
@@ -574,7 +581,8 @@ char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
         if (strcmp(commandArrayBeforePipe[i], ">") == 0)
         {
             perror("Invalid redirection in pipe writer process\n");
-            //freeAllocatedHeapMemory(args1);
+            freeAllocatedHeapMemory(args1);
+            freeAllocatedHeapMemory(commandArrayBeforePipe);
             exit(EXIT_FAILURE);
         }
         else if (strcmp(commandArrayBeforePipe[i], "<") == 0)
@@ -583,12 +591,15 @@ char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
             if (stdinFile != NULL)
             {
                 writeToStderr("Invalid: Multiple standard input redirects\n");
+                freeAllocatedHeapMemory(args1);
+                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             if (commandArrayBeforePipe[i+1] == NULL)
             {
                 writeToStderr("Invalid: No input file specified for redirection\n");
-                //free args1
+                freeAllocatedHeapMemory(args1);
+                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             stdinFile = commandArrayBeforePipe[i + 1];
@@ -601,7 +612,8 @@ char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
             if(args1[j] == NULL)
             {
                 perror("Error in malloc");
-                //freeAllocatedHeapMemory(args1);
+                freeAllocatedHeapMemory(args1);
+                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             strcpy(args1[j], commandArrayBeforePipe[i]);
@@ -614,9 +626,66 @@ char **redirectionPipeWriterProcess(char **commandArrayBeforePipe)
 }
 
 /*
- *
+ *Fix memory leak in this
  */
-char **redirectionPipeReaderProcess(char **commandArrayAfterPipe)
+char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
 {
-    return commandArrayAfterPipe;
+    int j = 0;
+    char *stdoutFile = NULL;
+    char **args2 = malloc(sizeof(char *) * INPUT_SIZE);
+    if (args2 == NULL)
+    {
+        perror("Error in malloc");
+        freeAllocatedHeapMemory(args2);
+        freeAllocatedHeapMemory(commandArrayAfterPipe);
+        exit(EXIT_FAILURE);
+    }
+
+    for (int i = 0; commandArrayAfterPipe[i] != NULL; i++)
+    {
+        if (strcmp(commandArrayAfterPipe[i], "<") == 0)
+        {
+            perror("Invalid redirection in pipe reader process\n");
+            freeAllocatedHeapMemory(args2);
+            freeAllocatedHeapMemory(commandArrayAfterPipe);
+            exit(EXIT_FAILURE);
+        }
+        else if (strcmp(commandArrayAfterPipe[i], ">") == 0)
+        {
+            // check for multiple < symbols
+            if (stdoutFile != NULL)
+            {
+                writeToStderr("Invalid: Multiple standard input redirects\n");
+                freeAllocatedHeapMemory(args2);
+                freeAllocatedHeapMemory(commandArrayAfterPipe);
+                exit(EXIT_FAILURE);
+            }
+            if (commandArrayAfterPipe[i+1] == NULL)
+            {
+                writeToStderr("Invalid: No input file specified for redirection\n");
+                freeAllocatedHeapMemory(args2);
+                freeAllocatedHeapMemory(commandArrayAfterPipe);
+                exit(EXIT_FAILURE);
+            }
+            stdoutFile = commandArrayAfterPipe[i + 1];
+            redirectionsSTDOUTtoFile(stdoutFile);
+            break;
+        }
+        else
+        {
+            args2[j] = malloc(sizeof(char) * (strlen(commandArrayAfterPipe[i]) + 1));
+            if(args2[j] == NULL)
+            {
+                perror("Error in malloc");
+                freeAllocatedHeapMemory(args2);
+                freeAllocatedHeapMemory(commandArrayAfterPipe);
+                exit(EXIT_FAILURE);
+            }
+            strcpy(args2[j], commandArrayAfterPipe[i]);
+            j++;
+        }
+    }
+    args2[j] = NULL;
+
+    return args2;
 }
