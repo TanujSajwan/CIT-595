@@ -580,9 +580,7 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
     {
         if (strcmp(commandArrayBeforePipe[i], ">") == 0)
         {
-            perror("Invalid redirection in pipe writer process\n");
-            freeAllocatedHeapMemory(args1);
-            freeAllocatedHeapMemory(commandArrayBeforePipe);
+            writeToStderr("Invalid redirection in pipe writer process\n");
             exit(EXIT_FAILURE);
         }
         else if (strcmp(commandArrayBeforePipe[i], "<") == 0)
@@ -592,14 +590,12 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
             {
                 writeToStderr("Invalid: Multiple standard input redirects\n");
                 freeAllocatedHeapMemory(args1);
-                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             if (commandArrayBeforePipe[i+1] == NULL)
             {
                 writeToStderr("Invalid: No input file specified for redirection\n");
                 freeAllocatedHeapMemory(args1);
-                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             stdinFile = commandArrayBeforePipe[i + 1];
@@ -613,7 +609,6 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
             {
                 perror("Error in malloc");
                 freeAllocatedHeapMemory(args1);
-                freeAllocatedHeapMemory(commandArrayBeforePipe);
                 exit(EXIT_FAILURE);
             }
             strcpy(args1[j], commandArrayBeforePipe[i]);
@@ -636,8 +631,7 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
     if (args2 == NULL)
     {
         perror("Error in malloc");
-        freeAllocatedHeapMemory(args2);
-        freeAllocatedHeapMemory(commandArrayAfterPipe);
+        free(args2);
         exit(EXIT_FAILURE);
     }
 
@@ -645,9 +639,7 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
     {
         if (strcmp(commandArrayAfterPipe[i], "<") == 0)
         {
-            perror("Invalid redirection in pipe reader process\n");
-            freeAllocatedHeapMemory(args2);
-            freeAllocatedHeapMemory(commandArrayAfterPipe);
+            writeToStderr("Invalid redirection in pipe reader process\n");
             exit(EXIT_FAILURE);
         }
         else if (strcmp(commandArrayAfterPipe[i], ">") == 0)
@@ -657,14 +649,12 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
             {
                 writeToStderr("Invalid: Multiple standard input redirects\n");
                 freeAllocatedHeapMemory(args2);
-                freeAllocatedHeapMemory(commandArrayAfterPipe);
                 exit(EXIT_FAILURE);
             }
             if (commandArrayAfterPipe[i+1] == NULL)
             {
                 writeToStderr("Invalid: No input file specified for redirection\n");
                 freeAllocatedHeapMemory(args2);
-                freeAllocatedHeapMemory(commandArrayAfterPipe);
                 exit(EXIT_FAILURE);
             }
             stdoutFile = commandArrayAfterPipe[i + 1];
@@ -678,7 +668,6 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
             {
                 perror("Error in malloc");
                 freeAllocatedHeapMemory(args2);
-                freeAllocatedHeapMemory(commandArrayAfterPipe);
                 exit(EXIT_FAILURE);
             }
             strcpy(args2[j], commandArrayAfterPipe[i]);
