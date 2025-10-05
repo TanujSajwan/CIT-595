@@ -50,10 +50,10 @@ void redirectionsSTDOUTtoFile(char *stdoutFile);
 void redirectionsSTDINtoFile(char *stdinFile); 
 void freeAllocatedHeapMemory(char **commandArray);
 
-/* This is the main function.
+/* This is the 'main' function like an entry point to the program.
  *
- * It will register the signal handlers via registerSignalHandlers
- * function call and call `executeShell` in a loop indefinitely.
+ * It will register the signal handlers via 'registerSignalHandlers'
+ * function call and call 'executeShell' in a loop indefinitely.
  */
 int main(int argc, char **argv)
 {
@@ -67,11 +67,11 @@ int main(int argc, char **argv)
     return 0;
 }
 
-/* Sends SIGKILL signal to the child process identified by `childPid`.
+/* Sends SIGKILL signal to the child process identified by 'childPid'.
  *
  * It will check for system call errors and exit penn-sh program if
  * there is an error.
- * 
+ *
  * DO NOT modify this function, it is correctly implemented for you.
  */
 void killChildProcess()
@@ -121,26 +121,31 @@ void registerSignalHandlers()
     }
 }
 
-/* Prints the shell prompt penn-sh# and waits for user input.
+/* Prints the shell prompt penn-sh# and calls 'getCommandFromInput' 
+ * to read inputs from user and waits for user input.
  *
- * It calls getCommandFromInput to read user input and 
- * receives user input in array of tokens.
- * Then it validates user input to make sure its not NULL,
- * It then creates a child process and exits if there is an error creating child process.
+ * It receives user input in array of tokens and then validates 
+ * it to make sure its not NULL.
+ * If user input is not valid, it prints the prompt again.
+ * If user input is valid, it creates a child process 
+ * and exits if there is an error creating child process.
  *
  * Parent process waits for child process to finish.
+ * If there is an error in wait system call, it free up the 
+ * heap memory and exits with failure.
  *
  * Child process does the following:
- * 1. ignores SIGINT signal
- * 2. checks for redirection symbols '>', '<' in user input 
- * 3. if redirection symbols are found, it calls appropriate functions 
- *    redirectionsSTDINtoFile for '<' and redirectionsSTDOUTtoFile for '>'
- *    to redirect standard input/output to files.
- * 4. it exists if there are multiple redirection symbols or if no file is specified
- *    after redirection symbol.
- * 5. executes the token array using execvp system call.
+ * 1. ignores SIGINT signal.
+ * 2. checks for redirection symbols '>', '<' in user input.
+ * 3. if either of the redirection symbols found, it calls 
+ *    appropriate function 'redirectionsSTDINtoFile' for '<' 
+ *    and 'redirectionsSTDOUTtoFile' for '>' to redirect standard 
+ *    input/output to files.
+ * 4. it exists if there are multiple redirection symbols or if no file 
+ *    is specified after redirection symbol.
+ * 5. executes array of tokens using execvp system call.
  * 6. exits if there is any error in execution of execvp.
- * 6. free up the heap memory allocated for individual tokens and token array.
+ * 6. free up the heap memory allocated for individual tokens in user input.
  * 
  * After child process finishes, parent process continues and sets childPid to 0.
  */
@@ -151,6 +156,7 @@ void executeShell()
     char miniShell[] = "penn-sh# ";
     writeToStdout(miniShell);
 
+    //Gets user input
     commandArray = getCommandFromInput();
 
     if (commandArray != NULL && commandArray[0] != NULL)
@@ -160,10 +166,10 @@ void executeShell()
         if (childPid < 0)
         {
             perror("Error in creating child process");
-            free(commandArray);
+            freeAllocatedHeapMemory(commandArray);
             exit(EXIT_FAILURE);
         }
-        //this is child process
+        //child process
         if (childPid == 0)
         {
             signal(SIGINT, SIG_IGN);
@@ -222,16 +228,18 @@ void executeShell()
             if (execvp(commandArray[0], commandArray) == -1)
             {
                 perror("Error in execve");
+                freeAllocatedHeapMemory(commandArray);
                 exit(EXIT_FAILURE);
             }
         }
         else
-        { //this is parent process
+        { //parent process
             do
             {
                 if (wait(&status) == -1)
                 {
                     perror("Error in child process termination");
+                    freeAllocatedHeapMemory(commandArray);
                     exit(EXIT_FAILURE);
                 }
             } while (!WIFEXITED(status) && !WIFSIGNALED(status));
@@ -244,7 +252,7 @@ void executeShell()
 
 /* Writes particular text to standard output.
  *
- * Exits penn-sh if the system call `write` fails.
+ * Exits penn-sh if the system call 'write' fails.
  *
  * DO NOT modify this function, it is correctly implemnted for you.
  */
@@ -259,7 +267,7 @@ void writeToStdout(char *text)
 
 /* Writes particular text to standard error.
  *
- * Exits penn-sh if the system call `write` fails.
+ * Exits penn-sh if the system call 'write' fails.
  */
 void writeToStderr(char *text)
 {
@@ -270,8 +278,8 @@ void writeToStderr(char *text)
     }
 }
 
-/* Reads input from standard input using `read` system call.
- * You are not permitted to use other functions like `fgets`.
+/* Reads input from standard input using 'read' system call.
+ * You are not permitted to use other functions like 'fgets'.
  *
  * If there is an issue with read, it exits with failure.
  *
@@ -282,7 +290,7 @@ void writeToStderr(char *text)
  * penn-sh does not exit and does not report an error.
  *
  * Note specifically that Control+D represents End-Of-File (EOF).
- * This is not a character that can be read.  It just tells `read` that
+ * This is not a character that can be read.  It just tells 'read' that
  * there is no more data to read from the keyboard.
  *
  * If user input is valid, it then terminates it with null terminator.
@@ -290,7 +298,7 @@ void writeToStderr(char *text)
  * It then initializes the tokenizer with user input 
  * and calls get_next_token in a loop to get individual tokens,
  * sotres each token in to a tokenList array and returns back to 
- * caller function executeShell function. 
+ * caller 'executeShell' function. 
  */
 char **getCommandFromInput()
 {
@@ -309,7 +317,7 @@ char **getCommandFromInput()
     }
     userInput[numBytes] = '\0'; 
 
-    // parse command to tokens and assign each token to a tokenList
+    // parse user input to tokens and assign each token to a tokenList
     char *command = userInput;
     TOKENIZER *tokenizer;
     char *token;
@@ -333,12 +341,12 @@ char **getCommandFromInput()
     return tokenList;    
 }
 
-/*
-* open the file stdoutFile for writing and redirect standard output to this file
-* If any error in opening file, exit with failure
+/*open the file stdoutFile for writing and redirect 
+* standard output to this file.
+* If any error in opening file, exit with failure.
 *
-* use dup2 to redirect standard output to this file
-* close the file descriptor after duplicating
+* use dup2 to redirect standard output to this file.
+* close the file descriptor after duplicating.
 */
 void redirectionsSTDOUTtoFile(char *stdoutFile)
 {
@@ -352,12 +360,12 @@ void redirectionsSTDOUTtoFile(char *stdoutFile)
     close(stdoutFd);
 }
 
-/*
-* open the file stdinFile for reading and redirect standard input to this file
-* If any error in opening file, exit with failure
+/*open the file stdinFile for reading and redirect 
+* standard input to this file.
+* If any error in opening file, exit with failure.
 *
-* use dup2 to redirect standard input to this file
-* close the file descriptor after duplicating
+* use dup2 to redirect standard input to this file.
+* close the file descriptor after duplicating.
 */
 void redirectionsSTDINtoFile(char *stdinFile)
 {
@@ -371,6 +379,8 @@ void redirectionsSTDINtoFile(char *stdinFile)
     close(stdinFd);
 }
 
+/*free up the heap memory allocated for individual tokens and token array
+*/
 void freeAllocatedHeapMemory(char **commandArray)
 {
     for(int i =0 ; commandArray[i] != NULL; i++)
