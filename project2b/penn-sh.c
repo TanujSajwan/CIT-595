@@ -57,8 +57,8 @@ char **redirectionsPipeReaderProcess(char **commandArray);
 
 /* This is the main function.
  *
- * It will register the signal handlers via registerSignalHandlers
- * function call and call `executeShell` in a loop indefinitely.
+ * It will register the signal handlers via 'registerSignalHandlers'
+ * function call and call 'executeShell' in a loop indefinitely.
  */
 int main(int argc, char **argv)
 {
@@ -72,7 +72,7 @@ int main(int argc, char **argv)
     return 0;
 }
 
-/* Sends SIGKILL signal to the child process identified by `childPid`.
+/* Sends SIGKILL signal to the child process identified by 'childPid'.
  *
  * It will check for system call errors and exit penn-sh program if
  * there is an error.
@@ -126,28 +126,44 @@ void registerSignalHandlers()
     }
 }
 
-/* Prints the shell prompt penn-sh# and waits for user input.
+/* Prints the shell prompt penn-sh# and calls 'getCommandFromInput' 
+ * to read inputs from user and waits for user input.
  *
- * It calls getCommandFromInput to read user input and
- * receives user input in array of tokens.
- * Then it validates user input to make sure its not NULL,
- * It then creates a child process and exits if there is an error creating child process.
+ * It receives user input in array of tokens and then validates 
+ * it to make sure its not NULL.
+ * 
+ * If user input is not valid, it frees up the heap memory 
+ * and prints the penn-sh# prompt again.
+ * 
+ * If user input is valid, it checks whether user input has 
+ * pipe symbol.
+ * 
+ * If pipe symbol do not exist in user command, it calls 
+ * 'executeRedirectionCommand' function to execute the 
+ * user command as per project 1a.
  *
- * Parent process waits for child process to finish.
+ * If pipe symbol exist, then it calls 'createArrayOfTokensBeforePipe'
+ * function to get first array of tokens before pipe symbol and
+ * 'createArrayOfTokensAfterPipe' function to get second array of tokens 
+ * after the pipe symbol.
+ * Then it creates pipe with 2 file descriptors for read and write.
  *
- * Child process does the following:
- * 1. ignores SIGINT signal
- * 2. checks for redirection symbols '>', '<' in user input
- * 3. if redirection symbols are found, it calls appropriate functions
- *    redirectionsSTDINtoFile for '<' and redirectionsSTDOUTtoFile for '>'
- *    to redirect standard input/output to files.
- * 4. it exists if there are multiple redirection symbols or if no file is specified
- *    after redirection symbol.
- * 5. executes the token array using execvp system call.
- * 6. exits if there is any error in execution of execvp.
- * 6. free up the heap memory allocated for individual tokens and token array.
+ * It then creates first child and calls 'redirectionsPipeWriterProcess' 
+ * function to validate user input before pipe (first array) and get 
+ * arguments to execute. 
+ * Then it frees up the heap memory and exits.
  *
- * After child process finishes, parent process continues and sets childPid to 0.
+ * Concurrently it creates second child and calls  'redirectionsPipeReaderProcess'
+ * function to validate user input after pipe (secnd array) and get
+ * arguments to execute. 
+ * Then it frees up the heap memory and exits. 
+ * 
+ * Program exits if any error in creating child process.
+ * 
+ * close the pipe writer and reader end in parent process. *
+ * Parent process waits for individual child processes to finish.
+ * After child process finishes, parent process continues and sets
+ * childPid to 0 and frees up the heap memory.
  */
 void executeShell()
 {
@@ -160,7 +176,7 @@ void executeShell()
 
     if (commandArray != NULL && commandArray[0] != NULL)
     {
-        // check for pipe symbol in command array
+        //pipe symbol check in user input
         for (int i = 0; commandArray[i] != NULL; i++)
         {
             if (strcmp(commandArray[i], "|") == 0)
@@ -172,65 +188,61 @@ void executeShell()
 
         if (isPipe)
         {
-            // split user input into two arrays at pipe symbol
+            //split user input into two arrays before and after pipe symbol
             char **commandArray1 = createArrayOfTokensBeforePipe(commandArray);
             char **commandArray2 = createArrayOfTokensAfterPipe(commandArray);
 
-            // execute piped command
             int fd[2];
             if (pipe(fd) == -1)
             {
                 perror("Error in pipe");
-                freeAllocatedHeapMemory(commandArray);
                 freeAllocatedHeapMemory(commandArray1);
                 freeAllocatedHeapMemory(commandArray2);
+                freeAllocatedHeapMemory(commandArray);
                 exit(EXIT_FAILURE);
             }
 
-            // fork first child processes
+            //create first child (writer process)
             pid_t childPid1 = fork();
             if (childPid1 < 0)
             {
                 perror("Error in creating child process");
-                freeAllocatedHeapMemory(commandArray);
                 freeAllocatedHeapMemory(commandArray1);
                 freeAllocatedHeapMemory(commandArray2);
+                freeAllocatedHeapMemory(commandArray);
                 exit(EXIT_FAILURE);
             }
 
-            // writer process
             if (childPid1 == 0)
             {
                 char **args1;
 
-                //takes care of redirection in commandArray1
                 args1 = redirectionsPipeWriterProcess(commandArray1);
 
-                close(fd[0]); // close read end
-                dup2(fd[1], STDOUT_FILENO);
+                close(fd[0]); 
+                dup2(fd[1], STDOUT_FILENO); //TODO: error handling for dup2
                 close(fd[1]);
                 if (execvp(args1[0], args1) == -1)
                 {
                     perror("Error in execve");
-                    freeAllocatedHeapMemory(commandArray);
+                    freeAllocatedHeapMemory(args1);
                     freeAllocatedHeapMemory(commandArray1);
                     freeAllocatedHeapMemory(commandArray2);
-                    freeAllocatedHeapMemory(args1);
+                    freeAllocatedHeapMemory(commandArray);
                     exit(EXIT_FAILURE);
                 }
                 
                 freeAllocatedHeapMemory(args1);
             }
 
-            // reader process
-            //fork second child
+            //create second child (reader process)
             pid_t childPid2 = fork();
             if (childPid2 < 0)
             {
                 perror("Error in creating child process");
-                freeAllocatedHeapMemory(commandArray);
                 freeAllocatedHeapMemory(commandArray1);
                 freeAllocatedHeapMemory(commandArray2);
+                freeAllocatedHeapMemory(commandArray);
                 exit(EXIT_FAILURE);
             }
 
@@ -238,18 +250,17 @@ void executeShell()
             {
                 char **args2;
 
-                //takes care of redirection in commandArray1
                 args2 = redirectionsPipeReaderProcess(commandArray2);
 
-                close(fd[1]); // close write end
-                dup2(fd[0], STDIN_FILENO);
+                close(fd[1]);
+                dup2(fd[0], STDIN_FILENO); //TODO: error handling for dup2
                 close(fd[0]);
                 if (execvp(args2[0], args2) == -1)
                 {
                     perror("Error in execve");
-                    freeAllocatedHeapMemory(commandArray);
                     freeAllocatedHeapMemory(commandArray1);
                     freeAllocatedHeapMemory(commandArray2);
+                    freeAllocatedHeapMemory(commandArray);
                     freeAllocatedHeapMemory(args2);
                     exit(EXIT_FAILURE);
                 }
@@ -257,35 +268,32 @@ void executeShell()
                 freeAllocatedHeapMemory(args2);
             }
 
-            // close both ends of pipe in parent process
+            //close both ends of pipe for parent process
             close(fd[0]);
             close(fd[1]);
 
-            // parent process waits for both child processes to finish
-            waitpid(childPid1, NULL, 0); //use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
-            waitpid(childPid2, NULL, 0); //use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
+            waitpid(childPid1, NULL, 0); //TODO:use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
+            waitpid(childPid2, NULL, 0); //TODO:use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
 
-            // set both child pids to 0
             childPid1 = 0;
             childPid2 = 0;
 
-            // free up heap memory allocated for both command array1 and command array2
             freeAllocatedHeapMemory(commandArray1);
             freeAllocatedHeapMemory(commandArray2);
         }
         else
         {
+            //execute user command if no pipe symbol in user input
             executeRedirectionCommand(commandArray);
         }
     }
 
-    // free up heap memory allocated for command array
     freeAllocatedHeapMemory(commandArray);
 }
 
 /* Writes particular text to standard output.
  *
- * Exits penn-sh if the system call `write` fails.
+ * Exits penn-sh if the system call 'write' fails.
  *
  * DO NOT modify this function, it is correctly implemnted for you.
  */
@@ -300,7 +308,7 @@ void writeToStdout(char *text)
 
 /* Writes particular text to standard error.
  *
- * Exits penn-sh if the system call `write` fails.
+ * Exits penn-sh if the system call 'write' fails.
  */
 void writeToStderr(char *text)
 {
@@ -311,8 +319,8 @@ void writeToStderr(char *text)
     }
 }
 
-/* Reads input from standard input using `read` system call.
- * You are not permitted to use other functions like `fgets`.
+/* Reads input from standard input using 'read' system call.
+ * You are not permitted to use other functions like 'fgets'.
  *
  * If there is an issue with read, it exits with failure.
  *
@@ -323,15 +331,15 @@ void writeToStderr(char *text)
  * penn-sh does not exit and does not report an error.
  *
  * Note specifically that Control+D represents End-Of-File (EOF).
- * This is not a character that can be read.  It just tells `read` that
+ * This is not a character that can be read.  It just tells 'read' that
  * there is no more data to read from the keyboard.
  *
  * If user input is valid, it then terminates it with null terminator.
  *
- * It then initializes the tokenizer with user input
+ * It then initializes the tokenizer with user input 
  * and calls get_next_token in a loop to get individual tokens,
- * sotres each token in to a tokenList array and returns back to
- * caller function executeShell function.
+ * sotres each token in to a tokenList array and returns back to 
+ * caller 'executeShell' function. 
  */
 char **getCommandFromInput()
 {
@@ -350,7 +358,7 @@ char **getCommandFromInput()
     }
     userInput[numBytes] = '\0';
 
-    // parse command to tokens and assign each token to a tokenList
+    //parse user input to tokens and assign each token to a tokenList
     char *command = userInput;
     TOKENIZER *tokenizer;
     char *token;
@@ -374,12 +382,13 @@ char **getCommandFromInput()
     return tokenList;
 }
 
-/*open the file stdoutFile for writing and redirect standard output to this file
- * If any error in opening file, exit with failure
- *
- * use dup2 to redirect standard output to this file
- * close the file descriptor after duplicating
- */
+/*open the file stdoutFile for writing and redirect 
+* standard output to this file.
+* If any error in opening file, exit with failure.
+*
+* use dup2 to redirect standard output to this file.
+* close the file descriptor after duplicating.
+*/
 void redirectionsSTDOUTtoFile(char *stdoutFile)
 {
     int stdoutFd = open(stdoutFile, O_WRONLY | O_TRUNC | O_CREAT, 0644);
@@ -392,12 +401,13 @@ void redirectionsSTDOUTtoFile(char *stdoutFile)
     close(stdoutFd);
 }
 
-/*open the file stdinFile for reading and redirect standard input to this file
- * If any error in opening file, exit with failure
- *
- * use dup2 to redirect standard input to this file
- * close the file descriptor after duplicating
- */
+/*open the file stdinFile for reading and redirect 
+* standard input to this file.
+* If any error in opening file, exit with failure.
+*
+* use dup2 to redirect standard input to this file.
+* close the file descriptor after duplicating.
+*/
 void redirectionsSTDINtoFile(char *stdinFile)
 {
     int stdinFd = open(stdinFile, O_RDONLY);
@@ -421,8 +431,25 @@ void freeAllocatedHeapMemory(char **commandArray)
     free(commandArray);
 }
 
-/* Excute user input command when it has only redirection symbols
- */
+/* It will get user input as token array.
+ * creates child process and exists with failure if any 
+ * issue with child process creation.
+ * ignores SIGINT signal.
+ * 
+ * checks for redirection symbols '>', '<' in user input.
+ * if either of the redirection symbols found, it calls 
+ * appropriate function 'redirectionsSTDINtoFile' for '<' 
+ * and 'redirectionsSTDOUTtoFile' for '>' to redirect standard 
+ * input/output to files.
+ * 
+ * It exists if there are multiple redirection symbols or if no file 
+ * is specified after redirection symbol.
+ * executes array of tokens using execvp system call.
+ * exits if there is any error in execution of execvp.
+ * free up the heap memory allocated for individual tokens in user input.
+ * 
+ * After child process finishes, parent process continues and sets childPid to 0.
+*/
 void executeRedirectionCommand(char **commandArray)
 {
     int status;
@@ -434,7 +461,7 @@ void executeRedirectionCommand(char **commandArray)
         freeAllocatedHeapMemory(commandArray);
         exit(EXIT_FAILURE);
     }
-    // this is child process
+    //child process
     if (childPid == 0)
     {
         signal(SIGINT, SIG_IGN);
@@ -498,7 +525,7 @@ void executeRedirectionCommand(char **commandArray)
         }
     }
     else
-    { // this is parent process
+    { //parent process
         do
         {
             if (wait(&status) == -1)
@@ -561,8 +588,8 @@ char **createArrayOfTokensAfterPipe(char **commandArray)
     return arrayAfterPipe;
 }
 
-/*free memory leak in this
- *
+/*
+ * TODO: Update comments in this section
  */
 char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
 {
@@ -585,7 +612,6 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
         }
         else if (strcmp(commandArrayBeforePipe[i], "<") == 0)
         {
-            // check for multiple < symbols
             if (stdinFile != NULL)
             {
                 writeToStderr("Invalid: Multiple standard input redirects\n");
@@ -621,7 +647,7 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
 }
 
 /*
- *Fix memory leak in this
+ * TODO: Update comments in this section
  */
 char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
 {
@@ -644,7 +670,6 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
         }
         else if (strcmp(commandArrayAfterPipe[i], ">") == 0)
         {
-            // check for multiple < symbols
             if (stdoutFile != NULL)
             {
                 writeToStderr("Invalid: Multiple standard input redirects\n");

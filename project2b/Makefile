@@ -7,16 +7,16 @@ CFLAGS = -g -Wall
 # Define TARGETS to be the targets to be run when calling 'make all'
 TARGETS = clean penn-sh
 
-# Define SRCS to be the source files needed to compile 'token-shell'
+# Define SRCS to be the source files needed to compile 'penn-sh'
 SRCS = tokenizer.c penn-sh.c 
 
 # Define PHONY targets to prevent make from confusing the phony target with the same file names
 .PHONY: clean all
 
-# If no arguments are passed to make, it will attempt the 'token-shell' target
+# If no arguments are passed to make, it will attempt the 'penn-sh' target
 default: penn-sh
 
-# This runs the 'clean' and 'token-shell' targets when 'make all' is run
+# This runs the 'clean' and 'penn-sh' targets when 'make all' is run
 all: $(TARGETS)
 
 # List of targets

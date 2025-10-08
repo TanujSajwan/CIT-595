@@ -1,13 +1,22 @@
-Tokenizer and example token-shell (not really a shell)
+This assignment helped me learn followings.
+    * Interprocess communication using pipe. 
+    * Manage pipe reader and writer ends.
+    * Close unnecessary file descriptor to/from pipes.
+    * Free heap memory at right place.
 
-This tarball contains the following useful tidbits:
-    * a sample Makefile
-    * sample C files and header files for writing your own modular code
-    * a string tokenizer
+Overall, it’s a great learning.
 
-To compile the code, run "make".  To clean up, run "make clean".
+A Tokenizer program is used in this project which helps create tokens of 
+user inputs. This program was available in sample program provided.
 
+This tarball contains the following files.
+    * Makefile - to compile and build the project
+    * README file - about project and files
+    * tokenizer C file - program to tokenize user input
+    * tokenizer header files - a contract for penn-sh c file to use
+    * penn-sh c file - code for penn-sh shell
 
+Details about tokenizer : 
 The tokenizer parses an input strings into tokens.  After
 initialization, the get_next_token() function returns the next token
 in the string.  Tokens are delimited by spaces, >, <, &, and |.  ("&" is 
