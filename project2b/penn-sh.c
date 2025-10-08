@@ -220,8 +220,17 @@ void executeShell()
                 args1 = redirectionsPipeWriterProcess(commandArray1);
 
                 close(fd[0]); 
-                dup2(fd[1], STDOUT_FILENO); //TODO: error handling for dup2
+                if(dup2(fd[1], STDOUT_FILENO) == -1)
+                {
+                    perror("Error in dup2");
+                    freeAllocatedHeapMemory(args1);
+                    freeAllocatedHeapMemory(commandArray1);
+                    freeAllocatedHeapMemory(commandArray2);
+                    freeAllocatedHeapMemory(commandArray);
+                    exit(EXIT_FAILURE);
+                }                
                 close(fd[1]);
+
                 if (execvp(args1[0], args1) == -1)
                 {
                     perror("Error in execve");
@@ -253,15 +262,24 @@ void executeShell()
                 args2 = redirectionsPipeReaderProcess(commandArray2);
 
                 close(fd[1]);
-                dup2(fd[0], STDIN_FILENO); //TODO: error handling for dup2
-                close(fd[0]);
-                if (execvp(args2[0], args2) == -1)
+                if(dup2(fd[0], STDIN_FILENO) == -1)
                 {
-                    perror("Error in execve");
+                    perror("Error in dup2");
+                    freeAllocatedHeapMemory(args2);
                     freeAllocatedHeapMemory(commandArray1);
                     freeAllocatedHeapMemory(commandArray2);
                     freeAllocatedHeapMemory(commandArray);
+                    exit(EXIT_FAILURE);
+                }
+                close(fd[0]);
+
+                if (execvp(args2[0], args2) == -1)
+                {
+                    perror("Error in execve");
                     freeAllocatedHeapMemory(args2);
+                    freeAllocatedHeapMemory(commandArray1);
+                    freeAllocatedHeapMemory(commandArray2);
+                    freeAllocatedHeapMemory(commandArray);
                     exit(EXIT_FAILURE);
                 }
 
@@ -397,7 +415,12 @@ void redirectionsSTDOUTtoFile(char *stdoutFile)
         perror("Invalid standard input redirect");
         exit(EXIT_FAILURE);
     }
-    dup2(stdoutFd, STDOUT_FILENO); //check if dup2 system call fails
+    if(dup2(stdoutFd, STDOUT_FILENO) == -1)
+    {
+        perror("Error in dup2");
+        exit(EXIT_FAILURE);
+    }   
+
     close(stdoutFd);
 }
 
@@ -416,7 +439,12 @@ void redirectionsSTDINtoFile(char *stdinFile)
         perror("Invalid standard input redirect");
         exit(EXIT_FAILURE);
     }
-    dup2(stdinFd, STDIN_FILENO); //check if dup2 system call fails
+    if(dup2(stdinFd, STDIN_FILENO) == -1)
+    {
+        perror("Error in dup2");
+        exit(EXIT_FAILURE);
+    }
+
     close(stdinFd);
 }
 
@@ -540,6 +568,7 @@ void executeRedirectionCommand(char **commandArray)
 }
 
 /* Create an array of user input tokens before pipe symbol
+ * and returns back to caller function.
  */
 char **createArrayOfTokensBeforePipe(char **commandArray)
 {
@@ -563,6 +592,7 @@ char **createArrayOfTokensBeforePipe(char **commandArray)
 }
 
 /* Create an array of user input tokens after pipe symbol
+ * and returns back to caller function.
  */
 char **createArrayOfTokensAfterPipe(char **commandArray)
 {
@@ -588,13 +618,23 @@ char **createArrayOfTokensAfterPipe(char **commandArray)
     return arrayAfterPipe;
 }
 
-/*
- * TODO: Update comments in this section
+/* Gets user input (before pipe symbol) as array of tokens.
+ * Allocates memory in heap for arguments to execute. 
+ * checks for redirection symbol in user input.
+ * If '>' symbol found, it exits with failure as its invalid
+ * in pipe writer process.
+ * If '<' symbol found, it checks for multiple '<' symbols or
+ * if no file specified after '<' symbol and exits with failure.
+ * If valid, it calls 'redirectionsSTDINtoFile' function to redirect
+ * standard input to file.
+ * It copies the valid tokens to args1 array to execute.
+ * It returns args1 array to caller function.
  */
 char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
 {
     int j = 0;
     char *stdinFile = NULL;
+    // allocate memory for args1 array
     char **args1 = malloc(sizeof(char *) * INPUT_SIZE);
     if (args1 == NULL)
     {
@@ -630,6 +670,7 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
         }
         else
         {
+            //allocate memory for each token in args1 array
             args1[j] = malloc(sizeof(char) * (strlen(commandArrayBeforePipe[i]) + 1));
             if(args1[j] == NULL)
             {
@@ -646,13 +687,23 @@ char **redirectionsPipeWriterProcess(char **commandArrayBeforePipe)
     return args1;
 }
 
-/*
- * TODO: Update comments in this section
+/* Gets user input (after pipe symbol) as array of tokens.
+ * Allocates memory in heap for arguments to execute. 
+ * checks for redirection symbol in user input.
+ * If '<' symbol found, it exits with failure as its invalid
+ * in pipe reader process.
+ * If '>' symbol found, it checks for multiple '>' symbols or
+ * if no file specified after '>' symbol and exits with failure.
+ * If valid, it calls 'redirectionsSTDOUTtoFile' function to redirect
+ * standard output to file.
+ * It copies the valid tokens to args2 array to execute.
+ * It returns args2 array to caller function.
  */
 char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
 {
     int j = 0;
     char *stdoutFile = NULL;
+    //allocate memory for args2 array
     char **args2 = malloc(sizeof(char *) * INPUT_SIZE);
     if (args2 == NULL)
     {
@@ -688,6 +739,7 @@ char **redirectionsPipeReaderProcess(char **commandArrayAfterPipe)
         }
         else
         {
+            //allocate memory for each token in args2 array
             args2[j] = malloc(sizeof(char) * (strlen(commandArrayAfterPipe[i]) + 1));
             if(args2[j] == NULL)
             {
