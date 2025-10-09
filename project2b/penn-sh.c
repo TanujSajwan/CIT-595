@@ -168,7 +168,8 @@ void registerSignalHandlers()
 void executeShell()
 {
     char **commandArray;
-
+    int status1;
+    int status2;
     char miniShell[] = "penn-sh# ";
     writeToStdout(miniShell);
     bool isPipe = false;
@@ -290,8 +291,19 @@ void executeShell()
             close(fd[0]);
             close(fd[1]);
 
-            waitpid(childPid1, NULL, 0); //TODO:use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
-            waitpid(childPid2, NULL, 0); //TODO:use WIFEXITED(status) and WIFSIGNALED(status) to check if child process terminated normally or abnormally
+            do {
+                if (waitpid(childPid1, &status1, 0) == -1) {
+                    perror("Error in child process termination");
+                    exit(EXIT_FAILURE);
+                }
+            } while (!WIFEXITED(status1) && !WIFSIGNALED(status1));
+
+            do {
+                if (waitpid(childPid2, &status2, 0) == -1) {
+                    perror("Error in child process termination");
+                    exit(EXIT_FAILURE);
+                }
+            } while (!WIFEXITED(status2) && !WIFSIGNALED(status2));
 
             childPid1 = 0;
             childPid2 = 0;
