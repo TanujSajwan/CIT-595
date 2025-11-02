@@ -36,7 +36,6 @@ int main(int argc, char *argv[])
     }
 
     listen(serverFd, MAX_PENDING);
-    printf("Server listening on %s:%d\n", hostAddr, port);
 
     //Establish connection - accept
     int new_socket;
@@ -55,8 +54,30 @@ int main(int argc, char *argv[])
         
         while(recv(new_socket, buffer, sizeof(buffer), 0))
         {
+            int num; 
+            
+            //print "HELLO X"
             fputs(buffer, stdout);
             fflush(stdout);
+
+            // prepare "HELLO Y"
+            sscanf(buffer, "HELLO %d", &num);
+            num++;
+            snprintf(buffer, BUFFER_SIZE, "HELLO %d", num);
+            send(new_socket,buffer,strlen(buffer),0);
+            printf("\n");
+            fflush(stdout);
+
+            //TODO: The server has one final check to do: ensure the HELLO Z message has the expected sequence number.
+            sscanf(buffer, "HELLO %d", &num);
+            printf("Checking sequence number: %d\n", num);
+            
+            if(num != num+1)   
+            {
+                perror("ERROR: wrong sequence number");
+                close(new_socket);
+                exit(EXIT_FAILURE);
+            }
         }
 
         close(new_socket);

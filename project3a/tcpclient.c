@@ -25,10 +25,11 @@ int main(int argc, char *argv[])
 
     // configure server address
     struct sockaddr_in serverAddr;
-    memset(serverAddr.sin_zero, '\0', sizeof(serverAddr.sin_zero)); // what its use?
+
     serverAddr.sin_family = PF_INET; // why AF_INET used in sample if both are same?
     serverAddr.sin_addr.s_addr = inet_addr(hostAddr);
     serverAddr.sin_port = htons(port);    
+    memset(serverAddr.sin_zero, '\0', sizeof(serverAddr.sin_zero)); // what its use?
 
     // connect to server
     if ((connect(clientFd, (struct sockaddr *)&serverAddr, sizeof(serverAddr))) < 0)
@@ -37,24 +38,41 @@ int main(int argc, char *argv[])
         close(clientFd);
         exit(EXIT_FAILURE);
     }
-    printf("Connected to server %s:%d\n", hostAddr, port);
-    fflush(stdout);
 
-    // prepare "HELLO argv[3]" message
+    // prepare "HELLO X"
     char buffer[BUFFER_SIZE];
     snprintf(buffer, BUFFER_SIZE, "HELLO %d", number);
-    int len = strlen(buffer) + 1;
+    int len = strlen(buffer);
 
-    //send "HELLO 10" to server
     if((send(clientFd, buffer, len, 0)) < 0)
     {
         perror("Send failed");
         close(clientFd);
         exit(EXIT_FAILURE);
     }
-    printf("Sent message: %s\n", buffer);
+
+    //print "HELLO Y"
+    memset(buffer,0,sizeof(buffer));
+    recv(clientFd, buffer, sizeof(buffer), 0);
+
+    //TODO: check if this message has the expected sequence number. If it is unexpected, print the error message;
+    int num;
+    sscanf(buffer, "HELLO %d", &num);
+    if(num != number + 1)
+    {
+        perror("ERROR: wrong sequence number");
+        close(clientFd);
+        exit(EXIT_FAILURE);
+    }
+    
+    printf("%s\n", buffer);
     fflush(stdout);
 
+    // prepare "HELLO Z"
+    num++;
+    snprintf(buffer, BUFFER_SIZE, "HELLO %d", num);
+    send(clientFd,buffer,strlen(buffer),0);
+    
     close(clientFd);
     return EXIT_SUCCESS;
 }
