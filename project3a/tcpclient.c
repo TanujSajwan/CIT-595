@@ -3,7 +3,6 @@
 #include <string.h>
 #include <unistd.h>
 
-
 #include <sys/socket.h>
 #include <arpa/inet.h>
 
@@ -28,7 +27,7 @@ int main(int argc, char *argv[])
 
     serverAddr.sin_family = PF_INET; // why AF_INET used in sample if both are same?
     serverAddr.sin_addr.s_addr = inet_addr(hostAddr);
-    serverAddr.sin_port = htons(port);    
+    serverAddr.sin_port = htons(port);
     memset(serverAddr.sin_zero, '\0', sizeof(serverAddr.sin_zero)); // what its use?
 
     // connect to server
@@ -39,40 +38,42 @@ int main(int argc, char *argv[])
         exit(EXIT_FAILURE);
     }
 
-    // prepare "HELLO X"
+    //prepare "HELLO X" and send to server
     char buffer[BUFFER_SIZE];
     snprintf(buffer, BUFFER_SIZE, "HELLO %d", number);
     int len = strlen(buffer);
-
-    if((send(clientFd, buffer, len, 0)) < 0)
+    if ((send(clientFd, buffer, len, 0)) < 0)
     {
         perror("Send failed");
         close(clientFd);
         exit(EXIT_FAILURE);
     }
 
-    //print "HELLO Y"
-    memset(buffer,0,sizeof(buffer));
-    recv(clientFd, buffer, sizeof(buffer), 0);
-
-    //TODO: check if this message has the expected sequence number. If it is unexpected, print the error message;
-    int num;
-    sscanf(buffer, "HELLO %d", &num);
-    if(num != number + 1)
+    //Validate received sequence number and print "HELLO Y"
+    memset(buffer, 0, sizeof(buffer));
+    if ((recv(clientFd, buffer, sizeof(buffer), 0)) < 0)
     {
-        perror("ERROR: wrong sequence number");
+        perror("Receive failed");
         close(clientFd);
         exit(EXIT_FAILURE);
     }
-    
+
+    int num;
+    sscanf(buffer, "HELLO %d", &num);
+    if (num != number + 1)
+    {
+        printf("ERROR: wrong sequence number");
+        close(clientFd);
+        exit(EXIT_FAILURE);
+    }
     printf("%s\n", buffer);
     fflush(stdout);
 
-    // prepare "HELLO Z"
+    //prepare "HELLO Z" and send to server
     num++;
     snprintf(buffer, BUFFER_SIZE, "HELLO %d", num);
-    send(clientFd,buffer,strlen(buffer),0);
-    
+    send(clientFd, buffer, strlen(buffer), 0);
+
     close(clientFd);
     return EXIT_SUCCESS;
 }
