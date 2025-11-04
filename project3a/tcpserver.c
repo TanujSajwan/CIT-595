@@ -7,7 +7,7 @@
 #include <arpa/inet.h>
 
 #define MAX_PENDING 1
-#define BUFFER_SIZE 10
+#define BUFFER_SIZE 20
 
 int main(int argc, char *argv[])
 {

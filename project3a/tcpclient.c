@@ -6,7 +6,7 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 
-#define BUFFER_SIZE 10
+#define BUFFER_SIZE 20
 
 int main(int argc, char *argv[])
 {
