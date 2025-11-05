@@ -7,95 +7,97 @@
 #include <arpa/inet.h>
 
 #define MAX_PENDING 1
-#define BUFFER_SIZE 20
+#define BUFFER_SIZE 32
 
 int main(int argc, char *argv[])
 {
+    // Initialize - Socket Creation, configure server address, bind, listen
     int port = atoi(argv[1]);
-    char *hostAddr = "127.0.0.1";
+    int serverSocket, clientSocket;
+    struct sockaddr_in serverAddr, clientAddr;
+    socklen_t clientAddrLen = sizeof(clientAddr);
+    char buffer[BUFFER_SIZE];
 
-    // Initialize - Socket Creation, bind, listen
-    int serverFd;
-    if ((serverFd = socket(PF_INET, SOCK_STREAM, 0)) < 0)
+    if ((serverSocket = socket(PF_INET, SOCK_STREAM, 0)) < 0)
     {
         perror("Socket creation failed");
         exit(EXIT_FAILURE);
     }
 
-    // configure server address
-    struct sockaddr_in serverAddr;
-    serverAddr.sin_family = AF_INET; // why AF_INET used in sample if both are same?
-    serverAddr.sin_addr.s_addr = inet_addr(hostAddr);
+    memset(&serverAddr, 0, sizeof(serverAddr));
+    serverAddr.sin_family = AF_INET;
+    serverAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     serverAddr.sin_port = htons(port);
-    memset(serverAddr.sin_zero, '\0', sizeof(serverAddr.sin_zero)); // what its use?
 
-    if ((bind(serverFd, (struct sockaddr *)&serverAddr, sizeof(serverAddr))) < 0)
+    if ((bind(serverSocket, (struct sockaddr *)&serverAddr, sizeof(serverAddr))) < 0)
     {
         perror("Bind failed");
+        close(serverSocket);
         exit(EXIT_FAILURE);
     }
 
-    listen(serverFd, MAX_PENDING);
-
-    // Establish connection - accept
-    int new_socket;
-    socklen_t socketLen = sizeof(serverAddr);
+    if (listen(serverSocket, MAX_PENDING) < 0)
+    {
+        perror("Listen failed");
+        close(serverSocket);
+        exit(EXIT_FAILURE);
+    }
 
     while (1)
     {
-        if ((new_socket = accept(serverFd, (struct sockaddr *)&serverAddr, &socketLen)) < 0)
+        if ((clientSocket = accept(serverSocket, (struct sockaddr *)&clientAddr, &clientAddrLen)) < 0)
         {
             perror("Accept failed");
             exit(EXIT_FAILURE);
         }
 
-        //Data Transfer between server and client - recv, send
-        char buffer[BUFFER_SIZE];
+        // Data Transfer between server and client - recv, send
+        int num = 0;
+        int readByte = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
 
-        //print "HELLO X" received from client
-        if ((recv(new_socket, buffer, sizeof(buffer), 0)) < 0)
+        // print "HELLO X" received from client
+        if (readByte > 0)
         {
-            perror("Receive failed");
-            close(new_socket);
-            exit(EXIT_FAILURE);
-        }
-        printf("%s\n", buffer);
-        fflush(stdout);
+            buffer[readByte] = '\0';
+            fputs(buffer, stdout);
+            fputc('\n', stdout);
+            fflush(stdout);
 
-        //prepare "HELLO Y" and send to client
-        int num;
-        sscanf(buffer, "HELLO %d", &num);
-        num++;
-        snprintf(buffer, BUFFER_SIZE, "HELLO %d", num);
-        if ((send(new_socket, buffer, strlen(buffer), 0)) < 0)
-        {
-            perror("Send failed");
-            close(new_socket);
-            exit(EXIT_FAILURE);
-        }
-        int nextsequence = num + 1;
-        
-        //Validate received sequence number and print "HELLO Z"
-        if ((recv(new_socket, buffer, sizeof(buffer), 0)) < 0)
-        {
-            perror("Receive failed");
-            close(new_socket);
-            exit(EXIT_FAILURE);
-        }
-        sscanf(buffer, "HELLO %d", &num);
+            //prepare "HELLO Y" and send to client
+            sscanf(buffer, "HELLO %d", &num);
+            num++;
 
-        if (num != nextsequence)
-        {
-            printf("ERROR: wrong sequence number");
-            close(new_socket);
-            exit(EXIT_FAILURE);
+            memset(buffer, 0, sizeof(buffer));
+            snprintf(buffer, sizeof(buffer), "HELLO %d", num);
+            if ((send(clientSocket, buffer, strlen(buffer), 0)) < 0)
+            {
+                perror("Send failed");
+                close(clientSocket);
+                exit(EXIT_FAILURE);
+            }
         }
-        printf("%s\n", buffer);
-        fflush(stdout);
 
-        close(new_socket);
+        int nextNum = 0;
+        // Validate received sequence number and print "HELLO Z"
+        readByte = recv(clientSocket, buffer, sizeof(buffer), 0);
+        if (readByte > 0)
+        {
+            buffer[readByte] = '\0';
+            sscanf(buffer, "HELLO %d", &nextNum);
+            if (num + 1 != nextNum)
+            {
+                printf("ERROR: wrong sequence number\n");
+                //close(clientSocket);
+                //exit(EXIT_FAILURE);
+            }
+            fputs(buffer, stdout);
+            fputc('\n', stdout);
+            fflush(stdout);
+        }
+
+        close(clientSocket);
     }
 
-    close(serverFd);
+    close(serverSocket);
     return EXIT_SUCCESS;
 }
