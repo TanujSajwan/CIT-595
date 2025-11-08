@@ -8,6 +8,16 @@
 
 #define BUFFER_SIZE 32
 
+
+/*
+* This is a simple TCP client program that takes the server's IP address, port number, 
+* and a sequence number as command-line arguments.
+* It creates a TCP socket using socket function.
+* Configures the server address structure.
+* Connects to the server using connect function.
+* Then does 3 way handshake with the server by sending and receiving messages.
+* Finally, it closes the client socket.
+*/
 int main(int argc, char *argv[])
 {
     char *hostAddr = argv[1];
@@ -60,7 +70,6 @@ int main(int argc, char *argv[])
     {
         printf("ERROR: wrong sequence number\n");
         close(clientSocket);
-        //exit(EXIT_FAILURE);
     }
 
     fputs(buffer, stdout);
