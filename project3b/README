@@ -1,0 +1,7 @@
+This assignment helped me learn followings.
+    * Use of socket API
+    * Network communication between client and server in C
+    * Multi threading using pthread.h library
+    * Link pthread library to while compiling
+
+Overall, it’s a great learning.
