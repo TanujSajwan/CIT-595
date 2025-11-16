@@ -2,11 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 #include <sys/socket.h>
 #include <arpa/inet.h>
+#include<sys/select.h>
 
-#define MAX_PENDING 1
+#define MAX_CLIENTS 100
 #define BUFFER_SIZE 32
 
 int handle_first_shake(int clientSocket);
@@ -29,6 +31,30 @@ int main(int argc, char *argv[])
     int serverSocket;
     struct sockaddr_in serverAddr, clientAddr;
     socklen_t clientAddrLen = sizeof(clientAddr);
+    
+    //Create and initialize FD set to track all file descriptors and to track those are ready to read.
+    fd_set allFds;
+    fd_set readFds;
+    FD_ZERO(&allFds);
+    FD_ZERO(&readFds);
+
+    //struct to track the state of a client
+    struct clientState {
+        int socket; // client socket descriptor
+        int step; // 0: waiting for HELLO X, 1: waiting for HELLO Z
+        int num;  // sequence number
+    };
+
+
+    //Array to track all client states
+    struct clientState clients[MAX_CLIENTS];
+    
+    //initialize with deafult state
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        clients[i].socket = -1; // -1 indicates available slot
+        clients[i].step = 0;
+        clients[i].num = 0;
+    }
 
     // Socket creation
     if ((serverSocket = socket(PF_INET, SOCK_STREAM, 0)) < 0)
@@ -36,6 +62,10 @@ int main(int argc, char *argv[])
         perror("Socket creation failed");
         exit(EXIT_FAILURE);
     }
+
+    // Set server socket to non-blocking mode
+    int flags = fcntl(serverSocket, F_GETFL, 0);
+    fcntl(serverSocket, F_SETFL, flags | O_NONBLOCK);
 
     // Configure server address
     memset(&serverAddr, 0, sizeof(serverAddr));
@@ -52,30 +82,56 @@ int main(int argc, char *argv[])
     }
 
     // Listen for incoming connections
-    if (listen(serverSocket, MAX_PENDING) < 0)
+    if (listen(serverSocket, MAX_CLIENTS) < 0)
     {
         perror("Listen failed");
         close(serverSocket);
         exit(EXIT_FAILURE);
     }
 
+    //No clients connected at this point so add listening serverSocket to allFds set
+    int HighestFD = serverSocket;
+    FD_SET(serverSocket, &allFds);
+
     while (1)
     {
+
+        //Copy allFds to readFds before calling select
+        readFds = allFds;
+
+        int readyFdCount = select(HighestFD + 1, &readFds, NULL, NULL, NULL);
+        if (readyFdCount < 0)
+        {
+            perror("Select failed");
+            continue; // On error, continue to next iteration
+        }
+
         // Accept client connection
-        int clientSocket;
-        if ((clientSocket = accept(serverSocket, (struct sockaddr *)&clientAddr, &clientAddrLen)) < 0)
+        int clientFd;
+        if ((clientFd = accept(serverSocket, (struct sockaddr *)&clientAddr, &clientAddrLen)) < 0)
         {
             perror("Accept failed");
             exit(EXIT_FAILURE);
         }
 
+        //Add clietnt socket to allFds set and update HighestFD
+        FD_SET(clientFd, &allFds);
+        if (clientFd > HighestFD) {
+            HighestFD = clientFd;
+        }
+
+        clients[clientFd].socket = clientFd;
+        clients[clientFd].step = 0;
+        clients[clientFd].num = 0;
+
+
         //Handle "HELLO X" and "HELLO Y"
-        int num = handle_first_shake(clientSocket);
+        int num = handle_first_shake(clientFd);
 
         //Handle "HELLO Z"
-        handle_second_shake(clientSocket, num);       
+        handle_second_shake(clientFd, num);       
 
-        close(clientSocket);
+        close(clientFd);
     }
 
     close(serverSocket);
@@ -83,12 +139,12 @@ int main(int argc, char *argv[])
 }
 
 
-int handle_first_shake(int clientSocket)
+int handle_first_shake(int clientFd)
 {
     int num = 0;
     char buffer[BUFFER_SIZE];
 
-    int readByte = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+    int readByte = recv(clientFd, buffer, sizeof(buffer) - 1, 0);
 
     // print "HELLO X" received from client
     if (readByte > 0)
@@ -103,10 +159,10 @@ int handle_first_shake(int clientSocket)
         num++;
         memset(buffer, 0, sizeof(buffer));
         snprintf(buffer, sizeof(buffer), "HELLO %d", num);
-        if ((send(clientSocket, buffer, strlen(buffer), 0)) < 0)
+        if ((send(clientFd, buffer, strlen(buffer), 0)) < 0)
         {
             perror("Send failed");
-            close(clientSocket);
+            close(clientFd);
             exit(EXIT_FAILURE);
         }
     }
@@ -114,13 +170,13 @@ int handle_first_shake(int clientSocket)
     return num;
 }
 
-void handle_second_shake(int clientSocket, int num)
+void handle_second_shake(int clientFd, int num)
 {
     int nextNum = 0;
     char buffer[BUFFER_SIZE];
 
     // Validate received sequence number and print "HELLO Z"
-    int readByte = recv(clientSocket, buffer, sizeof(buffer), 0);
+    int readByte = recv(clientFd, buffer, sizeof(buffer), 0);
     if (readByte > 0)
     {
         buffer[readByte] = '\0';
