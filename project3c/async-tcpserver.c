@@ -9,8 +9,8 @@
 #define MAX_PENDING 1
 #define BUFFER_SIZE 32
 
-void handle_first_shake();
-void handle_second_shake();
+int handle_first_shake(int clientSocket);
+void handle_second_shake(int clientSocket, int num);
 
 /*
 * This is a simple TCP server program that takes a port number as a command-line argument.
@@ -26,10 +26,9 @@ int main(int argc, char *argv[])
 {
     // Initialize
     int port = atoi(argv[1]);
-    int serverSocket, clientSocket;
+    int serverSocket;
     struct sockaddr_in serverAddr, clientAddr;
     socklen_t clientAddrLen = sizeof(clientAddr);
-    char buffer[BUFFER_SIZE];
 
     // Socket creation
     if ((serverSocket = socket(PF_INET, SOCK_STREAM, 0)) < 0)
@@ -63,51 +62,18 @@ int main(int argc, char *argv[])
     while (1)
     {
         // Accept client connection
+        int clientSocket;
         if ((clientSocket = accept(serverSocket, (struct sockaddr *)&clientAddr, &clientAddrLen)) < 0)
         {
             perror("Accept failed");
             exit(EXIT_FAILURE);
         }
 
-        int num = 0;
-        int readByte = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+        //Handle "HELLO X" and "HELLO Y"
+        int num = handle_first_shake(clientSocket);
 
-        // print "HELLO X" received from client
-        if (readByte > 0)
-        {
-            buffer[readByte] = '\0';
-            fputs(buffer, stdout);
-            fputc('\n', stdout);
-            fflush(stdout);
-
-            //prepare "HELLO Y" and send to client
-            sscanf(buffer, "HELLO %d", &num);
-            num++;
-            memset(buffer, 0, sizeof(buffer));
-            snprintf(buffer, sizeof(buffer), "HELLO %d", num);
-            if ((send(clientSocket, buffer, strlen(buffer), 0)) < 0)
-            {
-                perror("Send failed");
-                close(clientSocket);
-                exit(EXIT_FAILURE);
-            }
-        }
-
-        int nextNum = 0;
-        //Validate received sequence number and print "HELLO Z"
-        readByte = recv(clientSocket, buffer, sizeof(buffer), 0);
-        if (readByte > 0)
-        {
-            buffer[readByte] = '\0';
-            sscanf(buffer, "HELLO %d", &nextNum);
-            if (num + 1 != nextNum)
-            {
-                printf("ERROR: wrong sequence number\n");
-            }
-            fputs(buffer, stdout);
-            fputc('\n', stdout);
-            fflush(stdout);
-        }
+        //Handle "HELLO Z"
+        handle_second_shake(clientSocket, num);       
 
         close(clientSocket);
     }
@@ -117,5 +83,54 @@ int main(int argc, char *argv[])
 }
 
 
-void handle_first_shake(){}
-void handle_second_shake(){}
+int handle_first_shake(int clientSocket)
+{
+    int num = 0;
+    char buffer[BUFFER_SIZE];
+
+    int readByte = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+
+    // print "HELLO X" received from client
+    if (readByte > 0)
+    {
+        buffer[readByte] = '\0';
+        fputs(buffer, stdout);
+        fputc('\n', stdout);
+        fflush(stdout);
+
+        // prepare "HELLO Y" and send to client
+        sscanf(buffer, "HELLO %d", &num);
+        num++;
+        memset(buffer, 0, sizeof(buffer));
+        snprintf(buffer, sizeof(buffer), "HELLO %d", num);
+        if ((send(clientSocket, buffer, strlen(buffer), 0)) < 0)
+        {
+            perror("Send failed");
+            close(clientSocket);
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    return num;
+}
+
+void handle_second_shake(int clientSocket, int num)
+{
+    int nextNum = 0;
+    char buffer[BUFFER_SIZE];
+
+    // Validate received sequence number and print "HELLO Z"
+    int readByte = recv(clientSocket, buffer, sizeof(buffer), 0);
+    if (readByte > 0)
+    {
+        buffer[readByte] = '\0';
+        sscanf(buffer, "HELLO %d", &nextNum);
+        if (num + 1 != nextNum)
+        {
+            printf("ERROR: wrong sequence number\n");
+        }
+        fputs(buffer, stdout);
+        fputc('\n', stdout);
+        fflush(stdout);
+    }
+}
