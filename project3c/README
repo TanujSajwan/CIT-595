@@ -1,6 +1,10 @@
-This assignment helped me learn followings.
-    * Use of socket API
-    * Network communication between client and server in C
-    * Error handling
+This was a great assignment which helped me learn followings.
+ 1. Create separate handlers for different events.
+ 2. Track different clients states using array of structure.
+ 3. Setting server socket to non-blocking mode.
+ 4. Use of select system call to identify sockets ready to read
+ 5. Creating event driven server.
 
-Overall, it’s a great learning.
+Overall, it’s great learning.
+
+Thank you so much for the effort to create this assignment.

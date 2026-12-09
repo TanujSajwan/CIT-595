@@ -1,0 +1,10 @@
+commandArray[0]: ls
+commandArray[1]: (null)
+commandArray[2]: out.txt
+Makefile
+README
+out.txt
+penn-sh
+penn-sh.c
+tokenizer.c
+tokenizer.h
